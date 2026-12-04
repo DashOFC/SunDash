@@ -38,6 +38,19 @@ module.exports = async (req, res) => {
       return res.status(503).json({ error: "Não foi possível salvar agora. Tente novamente." });
     }
   }
+  if (req.method === "DELETE") {
+    if (!validAdmin(req)) return res.status(401).json({error:"Apenas o Host pode apagar sugestões."});
+    const id = String((req.body && req.body.id) || "");
+    if (!/^[a-f0-9-]{36}$/i.test(id)) return res.status(400).json({error:"Sugestão inválida."});
+    try {
+      const { del } = require("@vercel/blob");
+      await del("suggestions/" + id + ".json", {token:process.env.BLOB_READ_WRITE_TOKEN});
+      return res.status(200).json({ok:true});
+    } catch(error) {
+      console.error("Could not delete suggestion", error);
+      return res.status(503).json({error:"Não foi possível apagar a sugestão."});
+    }
+  }
   if (req.method === "GET") {
     try {
       const result = await list({ prefix: "suggestions/", limit: 1000, token: process.env.BLOB_READ_WRITE_TOKEN });
@@ -53,6 +66,6 @@ module.exports = async (req, res) => {
       return res.status(503).json({ error: "Não foi possível carregar as sugestões." });
     }
   }
-  res.setHeader("Allow", "GET, POST");
+  res.setHeader("Allow", "GET, POST, DELETE");
   return res.status(405).json({ error: "Method not allowed" });
 };
