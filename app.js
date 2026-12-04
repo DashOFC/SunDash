@@ -20,7 +20,7 @@
       <img src="/icon.svg" alt="SunDash" style="width:76px;height:76px;object-fit:contain;border-radius:18px">
       <p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p>
       <h1 style="font-size:26px;margin:10px 0">Conectar conta Among Us</h1>
-      <p style="font-size:13px;line-height:1.65;color:#a9bad2">1. Abra o gerenciamento oficial da Innersloth e escolha <b>Google Play</b> (ou a plataforma da sua conta).<br>2. Depois de escolher a conta Google, copie o endereço completo que aparece na barra do navegador.<br>3. Volte ao SunDash e cole o link abaixo.</p>
+      <p style="font-size:13px;line-height:1.65;color:#a9bad2">1 - Escolha a sua plataforma.<br>2 - Escolha sua conta.<br>3 - Copie a URL completa que aparece na barra do navegador.<br>4 - Cole a URL no espaço abaixo.</p>
       <a href="https://accounts.innersloth.com/account-management" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
       <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">Cole aqui o URL copiado</label>
       <textarea id="account-return-url" rows="3" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
