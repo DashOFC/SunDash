@@ -28,7 +28,7 @@
         <div class="account-step"><span>3</span><p>Copie a URL completa na barra do navegador</p></div>
         <div class="account-step"><span>4</span><p>Cole a URL nesse espaço do SunDash</p></div>
       </div>
-      <a href="https://accounts.innersloth.com/account-management" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
+      <a href="https://accounts.innersloth.com/account-management" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
       <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">Cole aqui o URL copiado</label>
       <textarea id="account-return-url" rows="3" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
       <button id="account-submit-url" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#55d9ed;color:#06121f;font-weight:800;cursor:pointer">Enviar link ao SunDash</button>
