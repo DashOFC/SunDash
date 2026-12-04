@@ -3,7 +3,7 @@
   const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [], modsLoaded: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
   const guestTabs = ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Publicar mod", "Sugestões", "Solicitações"];
-  const icons = {"Início":"⌂","Mods":"✦","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗"};
+  const icons = {"Início":"⌂","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗"};
   const navigation = $("#navigation");
   const content = $("#content");
   const title = $("#page-title");
