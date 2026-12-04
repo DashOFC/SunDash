@@ -7,7 +7,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.content.Intent;
-import android.net.Uri;\nimport android.webkit.JavascriptInterface;
+import android.net.Uri;
+import android.webkit.JavascriptInterface;
+import android.webkit.JavascriptInterface;
 
 public class MainActivity extends Activity {
     private static final String HOME = "https://sundash.vercel.app/";
@@ -18,7 +20,9 @@ public class MainActivity extends Activity {
         WebView web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
-        web.setWebChromeClient(new WebChromeClient());\n        web.addJavascriptInterface(new SunDashBridge(), "SunDashNative");
+        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new SunDashBridge(), "SunDashNative");
+        web.addJavascriptInterface(new SunDashBridge(), "SunDashNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -31,6 +35,21 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl(HOME);
+    }
+
+    public class SunDashBridge {
+        @JavascriptInterface
+        public String openAmongUs() {
+            try {
+                Intent launch = getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia");
+                if (launch == null) return "not_installed";
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launch);
+                return "opened";
+            } catch (Exception error) {
+                return "not_installed";
+            }
+        }
     }
 
     @Override
