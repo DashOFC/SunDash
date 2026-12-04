@@ -94,7 +94,17 @@
   function hostSuggestions() {
     return state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><span class="tag">NOVA IDEIA</span><p>${escapeHtml(s.text)}</p></article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Nenhuma sugestão por enquanto</h3><p>Quando os convidados enviarem ideias nesta sessão, elas aparecerão aqui.</p></div>`;
   }
-  async function loadAdminSuggestions() {\n    try {\n      const response = await fetch("/api/suggestions", { credentials: "same-origin", cache: "no-store" });\n      if (!response.ok) throw new Error("Não foi possível carregar");\n      const data = await response.json();\n      state.suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];\n      state.suggestionsLoaded = true;\n      if (state.area === "host") render();\n    } catch (error) { notify("Não foi possível atualizar as sugestões."); }\n  }\n  function requests() {
+  async function loadAdminSuggestions() {
+    try {
+      const response = await fetch("/api/suggestions", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error("Não foi possível carregar");
+      const data = await response.json();
+      state.suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
+      state.suggestionsLoaded = true;
+      if (state.area === "host") render();
+    } catch (error) { notify("Não foi possível atualizar as sugestões."); }
+  }
+  function requests() {
     return `<div class="empty-state"><div class="empty-icon">↗</div><h3>Nenhuma solicitação pendente</h3><p>As solicitações da comunidade aparecerão aqui quando esse recurso estiver conectado a um sistema de contas.</p></div>`;
   }
   function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -105,7 +115,8 @@
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.go)));
     const connectAccount = $("#settings-connect-account");
-    if (connectAccount) connectAccount.addEventListener("click", showAccountGate);\n    if (state.area === "host" && state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
+    if (connectAccount) connectAccount.addEventListener("click", showAccountGate);
+    if (state.area === "host" && state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
     const sf = $("#suggestion-form");
     if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); if(!value)return; const submit=sf.querySelector("button[type=submit]"); submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); render(); notify("Sugestão enviada para o Host!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
     const mf = $("#mod-form");
