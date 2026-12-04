@@ -1,15 +1,15 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const state = { area: "guest", tab: "Início", suggestions: [], mods: [] };
-  const guestTabs = ["Início", "Mods", "Sugestões", "Perfil"];
+  const guestTabs = ["Início", "Mods", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Publicar mod", "Sugestões", "Solicitações"];
-  const icons = {"Início":"⌂","Mods":"✦","Sugestões":"✎","Perfil":"◉","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗"};
+  const icons = {"Início":"⌂","Mods":"✦","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗"};
   const navigation = $("#navigation");
   const content = $("#content");
   const title = $("#page-title");
   const kicker = $("#page-kicker");
   const toast = $("#toast");
-  let accountAcknowledged = sessionStorage.getItem("sundash-account-link-ack-v2") === "1";
+  let accountAcknowledged = sessionStorage.getItem("sundash-account-link-ack-v2") === "1" || sessionStorage.getItem("sundash-account-deferred") === "1";
   let adminAuthenticated = false;
   function showAccountGate() {
     if (document.getElementById("account-gate")) return;
@@ -20,6 +20,7 @@
       <img src="/icon.svg" alt="SunDash" style="width:76px;height:76px;object-fit:contain;border-radius:18px">
       <p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p>
       <h1 style="font-size:26px;margin:10px 0">Conectar conta Among Us</h1>
+      <div class="account-screenshots" aria-label="Passo a passo visual"><figure><img src="/assets/account-management.webp" alt="1. Escolha sua plataforma no Account Management"><figcaption>1 · Escolha a plataforma</figcaption></figure><figure><img src="/assets/google-account.webp" alt="2. Escolha sua conta Google"><figcaption>2 · Escolha sua conta</figcaption></figure><figure><img src="/assets/sundash-paste-url.webp" alt="3 e 4. Copie e cole a URL no SunDash"><figcaption>3–4 · Copie e cole a URL</figcaption></figure></div>
       <div class="account-steps">
         <div class="account-step"><span>1</span><p>Escolha a sua plataforma</p></div>
         <div class="account-step"><span>2</span><p>Escolha sua conta</p></div>
@@ -38,11 +39,13 @@
       <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">Cole aqui o URL copiado</label>
       <textarea id="account-return-url" rows="3" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
       <button id="account-submit-url" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#55d9ed;color:#06121f;font-weight:800;cursor:pointer">Enviar link ao SunDash</button>
+      <button id="account-skip" type="button" class="account-skip-button">Não quero logar ainda</button>
       <p id="account-link-status" role="status" style="min-height:18px;font-size:11px;color:#9fb2ca;line-height:1.5;margin:12px 0 0">O URL pode conter um token temporário. Não o envie a outras pessoas.</p>
       <p style="font-size:10px;color:#8193ad;line-height:1.5;margin:12px 0 0">Privacidade: o SunDash verifica apenas o domínio e os parâmetros no seu navegador. Não envia nem armazena o token e não consegue confirmar a conta com a Innersloth; esta etapa não é autenticação oficial.</p>
     </section>`;
     document.body.appendChild(gate);
     const status = gate.querySelector("#account-link-status");
+    gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged = true; sessionStorage.setItem("sundash-account-deferred", "1"); gate.remove(); render(); notify("Você pode conectar sua conta depois nas Configurações."); });
     gate.querySelector("#account-submit-url").addEventListener("click", () => {
       const field = gate.querySelector("#account-return-url");
       let parsed;
@@ -55,6 +58,7 @@
       status.textContent = "Link recebido (" + store.toUpperCase() + "). O SunDash não validou sua identidade com a Innersloth.";
       accountAcknowledged = true;
       sessionStorage.setItem("sundash-account-link-ack-v2", "1");
+      sessionStorage.removeItem("sundash-account-deferred");
       setTimeout(() => { gate.remove(); render(); notify("Link recebido. Conta ainda não verificada oficialmente."); }, 900);
     });
   }
@@ -83,6 +87,9 @@
     const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><strong>Sugestão enviada</strong><p>${escapeHtml(s.text)}</p></article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Sua ideia pode aparecer aqui</h3><p>Conte o que você gostaria de ver no SunDash. As sugestões ficam visíveis nesta sessão.</p></div>`;
     return `<section class="panel"><h3>Compartilhe sua ideia</h3><p>Tem uma sugestão para melhorar a comunidade? Escreva abaixo.</p><form id="suggestion-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="suggestion">Sua sugestão</label><textarea id="suggestion" maxlength="600" required placeholder="Queria que o SunDash tivesse..."></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span class="form-note">Máximo de 600 caracteres. O envio é demonstrativo e fica salvo nesta sessão.</span></form></section><div class="section-heading"><div><h2>Ideias enviadas</h2><p>Suas contribuições nesta sessão.</p></div></div>${items}`;
   }
+  function settings() {
+    return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Conecte sua conta Among Us quando quiser. Você pode continuar usando o SunDash como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Vincule sua plataforma e cole o URL de retorno.</small></div><button class="button-primary" id="settings-connect-account">Conectar conta</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você está livre para explorar sem conectar agora.</small></div><span class="tag">ATIVO</span></div></section>`;
+  }
   function profile() {
     return `<section class="panel"><h3>Perfil de convidado</h3><p>Você está navegando como convidado. Não é necessário criar uma conta para explorar o SunDash.</p><div class="list-item" style="margin-top:16px"><span class="tag">CONVIDADO</span><p>Seu perfil completo e sincronização de dados poderão ser adicionados em uma próxima atualização.</p></div></section>`;
   }
@@ -102,9 +109,11 @@
   function render() {
     if (!accountAcknowledged) { content.innerHTML = ""; navigation.innerHTML = ""; showAccountGate(); return; }
     renderNav(); title.textContent = state.tab; kicker.textContent = state.area === "guest" ? "BEM-VINDO AO SUNDASH" : "GERENCIAMENTO DA COMUNIDADE";
-    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Sugestões":suggestions,"Perfil":profile} : {"Visão geral":hostOverview,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests};
+    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests};
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.go)));
+    const connectAccount = $("#settings-connect-account");
+    if (connectAccount) connectAccount.addEventListener("click", showAccountGate);
     const sf = $("#suggestion-form");
     if (sf) sf.addEventListener("submit", e => { e.preventDefault(); const value=$("#suggestion").value.trim(); if(!value)return; state.suggestions.unshift({text:value}); render(); notify("Sugestão adicionada!"); });
     const mf = $("#mod-form");
