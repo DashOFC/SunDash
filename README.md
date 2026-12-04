@@ -9,7 +9,7 @@ Launcher Android em desenvolvimento para a comunidade de Among Us.
 3. Abra a execução concluída e baixe o artefato **SunDash-debug-apk**.
 4. Extraia o ZIP e instale `app-debug.apk` em um dispositivo Android compatível.
 
-O APK Android abre o site SunDash em uma WebView e possui uma ponte nativa para abrir o Among Us instalado. A aba Mods permite selecionar mods localmente e a aba Jogar mostra os selecionados. O carregamento dos arquivos de mod no jogo ainda não está implementado; DLLs de Windows não são executáveis no Android.
+O APK Android abre o site SunDash em uma WebView e possui uma ponte nativa para abrir o Among Us instalado. A aba Mods permite selecionar mods localmente e a aba Jogar mostra os selecionados. O carregamento dos arquivos de mod no jogo ainda não está implementado. A investigação do runtime Android, incluindo o APK Android do EriMods e uma alternativa open-source baseada em BepInEx, está documentada em [docs/android-mod-loader-integration.md](docs/android-mod-loader-integration.md). DLLs de Windows não são automaticamente compatíveis com Android.
 
 ## Conta Among Us
 
