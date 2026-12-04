@@ -12,7 +12,7 @@ document.addEventListener("submit", async (event) => {
   const button = form.querySelector('button[type="submit"]');
   const note = form.querySelector("#upload-status");
   if (!file || !name || !detail) { if(note) note.textContent = "Preencha os campos e escolha o arquivo do mod."; return; }
-  const allowed = /\\.(dll|zip|json|7z)$/i;
+  const allowed = /\.(dll|zip|json|7z)$/i;
   if (!allowed.test(file.name)) { if(note) note.textContent = "Formato inválido. Envie DLL, ZIP, JSON ou 7Z."; return; }
   if (file.size > 250 * 1024 * 1024) { if(note) note.textContent = "O arquivo ultrapassa o limite de 250 MB."; return; }
   button.disabled = true;
