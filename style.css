@@ -38,3 +38,16 @@
 .account-platform img{display:block;width:25px;height:25px;object-fit:contain}
 .account-platform span{font-size:9px;line-height:1.15;color:#b8c9de;text-align:center;white-space:nowrap}
 @media(max-width:430px){.account-platforms{gap:5px}.account-platform{padding:8px 3px;border-radius:11px}.account-platform img{width:22px;height:22px}.account-platform span{font-size:8px}}
+
+/* Three visual account-connection steps */
+.account-screenshots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:17px 0 14px}
+.account-screenshots figure{min-width:0;margin:0;padding:6px;border:1px solid #2c4562;border-radius:13px;background:#0a1728;overflow:hidden}
+.account-screenshots img{display:block;width:100%;height:118px;object-fit:cover;object-position:top center;border-radius:8px;background:#050a12}
+.account-screenshots figcaption{margin-top:7px;color:#c5d6e9;font-size:9px;line-height:1.3;text-align:center}
+.account-skip-button{display:block;width:100%;margin-top:10px;padding:11px 14px;border:1px solid #38516d;border-radius:13px;background:#172b43;color:#c5d7eb;font-size:12px;font-weight:800;cursor:pointer;transition:background .15s,border-color .15s}
+.account-skip-button:hover{background:#203b59;border-color:#55cfe5}
+.settings-panel .settings-row{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:14px;padding:15px;border:1px solid #2a405b;border-radius:16px;background:#0d1b2d}
+.settings-row strong,.settings-row small{display:block}
+.settings-row strong{font-size:13px;color:#e9f3ff}
+.settings-row small{margin-top:4px;color:#91a7c1;font-size:11px;line-height:1.45}
+@media(max-width:480px){.account-screenshots{gap:6px}.account-screenshots figure{padding:4px;border-radius:10px}.account-screenshots img{height:94px}.account-screenshots figcaption{font-size:8px}.settings-panel .settings-row{align-items:flex-start;flex-direction:column}}
