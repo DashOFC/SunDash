@@ -9,7 +9,9 @@
   const title = $("#page-title");
   const kicker = $("#page-kicker");
   const toast = $("#toast");
-  let accountAcknowledged = localStorage.getItem("sundash-account-link-ack-v2") === "1" || localStorage.getItem("sundash-account-deferred") === "1" || sessionStorage.getItem("sundash-account-link-ack-v2") === "1" || sessionStorage.getItem("sundash-account-deferred") === "1";
+  let accountAcknowledged = localStorage.getItem("sundash-account-link-ack-v2") === "1" || sessionStorage.getItem("sundash-account-deferred") === "1";
+  // A escolha antiga de ignorar era persistente; migra para ignorar somente nesta sessão.
+  if (localStorage.getItem("sundash-account-deferred") === "1") localStorage.removeItem("sundash-account-deferred");
   let adminAuthenticated = false;
   let pendingSharedUrl = "";
   function showAccountGate() {
@@ -39,7 +41,7 @@
     document.body.appendChild(gate);
     const status = gate.querySelector("#account-link-status");
     if (pendingSharedUrl) { const shared = pendingSharedUrl; pendingSharedUrl = ""; setTimeout(() => { const field = gate.querySelector("#account-return-url"); if (!field || !gate.isConnected) return; field.value = shared; gate.querySelector("#account-submit-url").click(); }, 0); }
-    gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged = true; localStorage.setItem("sundash-account-deferred", "1"); gate.remove(); render(); notify("Você pode conectar sua conta depois nas Configurações."); });
+    gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged = true; sessionStorage.setItem("sundash-account-deferred", "1"); gate.remove(); render(); notify("A conexão foi adiada nesta sessão. Ela será oferecida novamente quando você abrir o SunDash."); });
     gate.querySelector("#account-submit-url").addEventListener("click", () => {
       const field = gate.querySelector("#account-return-url");
       let parsed;
