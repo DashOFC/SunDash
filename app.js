@@ -9,6 +9,20 @@
   const title = $("#page-title");
   const kicker = $("#page-kicker");
   const toast = $("#toast");
+  let accountAcknowledged = sessionStorage.getItem("sundash-account-link-ack") === "1";
+  function showAccountGate() {
+    const gate = document.createElement("div");
+    gate.id = "account-gate";
+    gate.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(5,10,22,.96);backdrop-filter:blur(12px)";
+    gate.innerHTML = `<section style="width:min(100%,480px);padding:30px;border:1px solid #31516e;border-radius:18px;background:linear-gradient(145deg,#142b48,#0e192a);box-shadow:0 25px 80px #0009;text-align:center;color:#edf4ff;font-family:inherit"><div style="font-size:42px">☀</div><p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p><h1 style="font-size:27px;margin:10px 0">Conecte sua conta Among Us</h1><p style="font-size:13px;line-height:1.7;color:#a9bad2">Você será direcionado ao site oficial da Innersloth para vincular suas contas. Faça o login somente no domínio oficial <b>accounts.innersloth.com</b>.</p><a href="https://accounts.innersloth.com/" style="display:block;margin-top:22px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Conectar conta oficial ↗</a><button id="account-done" style="width:100%;margin-top:10px;padding:12px;border-radius:9px;border:1px solid #34516e;background:#172b43;color:#d8eaff;font-weight:700">Já concluí a conexão</button><p style="font-size:10px;color:#8193ad;line-height:1.5;margin:14px 0 0">O SunDash não recebe sua senha. Esta confirmação é manual; não verifica sua identidade nem o estado da conta.</p></section>`;
+    document.body.appendChild(gate);
+    gate.querySelector("#account-done").addEventListener("click", () => {
+      accountAcknowledged = true;
+      sessionStorage.setItem("sundash-account-link-ack", "1");
+      gate.remove();
+      render();
+    });
+  }
   let toastTimer;
   function notify(message) {
     toast.textContent = message; toast.classList.add("show");
@@ -51,6 +65,7 @@
   }
   function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function render() {
+    if (!accountAcknowledged) { content.innerHTML = ""; navigation.innerHTML = ""; showAccountGate(); return; }
     renderNav(); title.textContent = state.tab; kicker.textContent = state.area === "guest" ? "BEM-VINDO AO SUNDASH" : "GERENCIAMENTO DA COMUNIDADE";
     const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Sugestões":suggestions,"Perfil":profile} : {"Visão geral":hostOverview,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests};
     content.innerHTML = (views[state.tab] || home)();
@@ -62,5 +77,5 @@
   }
   document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify("Você está na área do Host."); });
-  render();
+  if (!accountAcknowledged) showAccountGate(); else render();
 })();
