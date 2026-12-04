@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const state = { area: "guest", tab: "Início", suggestions: [], mods: [] };
+  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [] };
   const guestTabs = ["Início", "Mods", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Publicar mod", "Sugestões", "Solicitações"];
   const icons = {"Início":"⌂","Mods":"✦","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗"};
@@ -20,12 +20,12 @@
       <img src="/icon.svg" alt="SunDash" style="width:76px;height:76px;object-fit:contain;border-radius:18px">
       <p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p>
       <h1 style="font-size:26px;margin:10px 0">Conectar conta Among Us</h1>
-      <div class="account-screenshots" aria-label="Passo a passo visual"><figure><img src="/assets/account-management.webp" alt="1. Escolha sua plataforma no Account Management"><figcaption>1 · Escolha a plataforma</figcaption></figure><figure><img src="/assets/google-account.webp" alt="2. Escolha sua conta Google"><figcaption>2 · Escolha sua conta</figcaption></figure><figure><img src="/assets/sundash-paste-url.webp" alt="3 e 4. Copie e cole a URL no SunDash"><figcaption>3–4 · Copie e cole a URL</figcaption></figure></div>
+      <div class="account-screenshots" aria-label="Passo a passo visual"><figure><img src="/assets/account-management.webp" alt="1. Escolha sua plataforma no Account Management"><figcaption>1 · Escolha a plataforma</figcaption></figure><figure><img src="/assets/google-account.webp" alt="2. Escolha sua conta Google"><figcaption>2 · Escolha sua conta</figcaption></figure><figure><img src="/assets/sundash-paste-url.webp" alt="3 e 4. Copie e cole a URL no SunDash"><figcaption>4 · Cole a URL no SunDash</figcaption></figure></div>
       <div class="account-steps">
         <div class="account-step"><span>1</span><p>Escolha a sua plataforma</p></div>
         <div class="account-step"><span>2</span><p>Escolha sua conta</p></div>
-        <div class="account-step"><span>3</span><p>Copie a URL</p></div>
-        <div class="account-step"><span>4</span><p>Cole a URL nesse espaço</p></div>
+        <div class="account-step"><span>3</span><p>Copie a URL completa na barra do navegador</p></div>
+        <div class="account-step"><span>4</span><p>Cole a URL nesse espaço do SunDash</p></div>
       </div>
       <a href="https://accounts.innersloth.com/account-management" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
       <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">Cole aqui o URL copiado</label>
@@ -76,8 +76,8 @@
     return `<div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p></article>`).join("")}</div>`;
   }
   function suggestions() {
-    const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><strong>Sugestão enviada</strong><p>${escapeHtml(s.text)}</p></article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Sua ideia pode aparecer aqui</h3><p>Conte o que você gostaria de ver no SunDash. As sugestões ficam visíveis nesta sessão.</p></div>`;
-    return `<section class="panel"><h3>Compartilhe sua ideia</h3><p>Tem uma sugestão para melhorar a comunidade? Escreva abaixo.</p><form id="suggestion-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="suggestion">Sua sugestão</label><textarea id="suggestion" maxlength="600" required placeholder="Queria que o SunDash tivesse..."></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span class="form-note">Máximo de 600 caracteres. O envio é demonstrativo e fica salvo nesta sessão.</span></form></section><div class="section-heading"><div><h2>Ideias enviadas</h2><p>Suas contribuições nesta sessão.</p></div></div>${items}`;
+    const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><strong>Sugestão enviada</strong><p>${escapeHtml(s.text)}</p></article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Sua ideia pode aparecer aqui</h3><p>Envie sua sugestão. Ela será recebida no painel do Host.</p></div>`;
+    return `<section class="panel"><h3>Compartilhe sua ideia</h3><p>Tem uma sugestão para melhorar a comunidade? Escreva abaixo.</p><form id="suggestion-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="suggestion">Sua sugestão</label><textarea id="suggestion" maxlength="600" required placeholder="Queria que o SunDash tivesse..."></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span class="form-note">Máximo de 600 caracteres. Sua sugestão será enviada para o painel do Host.</span></form></section><div class="section-heading"><div><h2>Ideias enviadas</h2><p>Suas contribuições nesta sessão.</p></div></div>${items}`;
   }
   function settings() {
     return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Conecte sua conta Among Us quando quiser. Você pode continuar usando o SunDash como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Vincule sua plataforma e cole o URL de retorno.</small></div><button class="button-primary" id="settings-connect-account">Conectar conta</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você está livre para explorar sem conectar agora.</small></div><span class="tag">ATIVO</span></div></section>`;
@@ -94,7 +94,7 @@
   function hostSuggestions() {
     return state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><span class="tag">NOVA IDEIA</span><p>${escapeHtml(s.text)}</p></article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Nenhuma sugestão por enquanto</h3><p>Quando os convidados enviarem ideias nesta sessão, elas aparecerão aqui.</p></div>`;
   }
-  function requests() {
+  async function loadAdminSuggestions() {\n    try {\n      const response = await fetch("/api/suggestions", { credentials: "same-origin", cache: "no-store" });\n      if (!response.ok) throw new Error("Não foi possível carregar");\n      const data = await response.json();\n      state.suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];\n      state.suggestionsLoaded = true;\n      if (state.area === "host") render();\n    } catch (error) { notify("Não foi possível atualizar as sugestões."); }\n  }\n  function requests() {
     return `<div class="empty-state"><div class="empty-icon">↗</div><h3>Nenhuma solicitação pendente</h3><p>As solicitações da comunidade aparecerão aqui quando esse recurso estiver conectado a um sistema de contas.</p></div>`;
   }
   function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -105,9 +105,9 @@
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.go)));
     const connectAccount = $("#settings-connect-account");
-    if (connectAccount) connectAccount.addEventListener("click", showAccountGate);
+    if (connectAccount) connectAccount.addEventListener("click", showAccountGate);\n    if (state.area === "host" && state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
     const sf = $("#suggestion-form");
-    if (sf) sf.addEventListener("submit", e => { e.preventDefault(); const value=$("#suggestion").value.trim(); if(!value)return; state.suggestions.unshift({text:value}); render(); notify("Sugestão adicionada!"); });
+    if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); if(!value)return; const submit=sf.querySelector("button[type=submit]"); submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); render(); notify("Sugestão enviada para o Host!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
     const mf = $("#mod-form");
     if (mf) mf.addEventListener("submit", e => { e.preventDefault(); const name=$("#mod-name").value.trim(), detail=$("#mod-detail").value.trim(), version=$("#mod-version").value.trim() || "—"; if(!name||!detail)return; state.mods.unshift({name,detail,version}); setTab("Visão geral"); notify("Mod adicionado ao painel!"); });
   }
@@ -152,7 +152,7 @@
     try {
       const response=await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
       if(!response.ok) throw new Error("Senha incorreta");
-      adminAuthenticated=true; state.area="host"; state.tab="Visão geral"; adminButton.textContent="Sair do admin"; render(); notify("Acesso administrativo autorizado.");
+      adminAuthenticated=true; state.area="host"; state.tab="Visão geral"; state.suggestionsLoaded=false; adminButton.textContent="Sair do admin"; render(); loadAdminSuggestions(); notify("Acesso administrativo autorizado.");
     } catch(e) { notify("Acesso negado. Verifique a senha."); }
   });
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify("Você está na área do Host."); });
