@@ -35,6 +35,7 @@ jobs:
           cp .fusioncore-upstream/LICENSE android/THIRD_PARTY_LICENSES/FusionCore-GPL-3.0.txt
           test -f android/app/src/fusioncore/jni/fusion/src/fusion.cpp
           test -f android/app/src/fusioncore/assets/dotnet-arm64.zip
+          rm -f android/app/src/fusioncore/java/dev/allofus/fusioncore/tools/FusionConfig.kt
           test -f android/app/src/fusioncore/assets/BepInEx-arm64.zip
 
       - name: Set up Java 17
