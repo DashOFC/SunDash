@@ -41,15 +41,7 @@ module.exports = async (req, res) => {
           })
         };
       },
-      onUploadCompleted: async ({ blob, tokenPayload }) => {
-        const { put } = require("@vercel/blob");
-        const meta = JSON.parse(tokenPayload || "{}");
-        const record = {...meta, filePath: blob.pathname, size: blob.size || null, contentType: blob.contentType || "application/octet-stream", createdAt: new Date().toISOString()};
-        await put("mods/meta/" + meta.id + ".json", JSON.stringify(record), {
-          access:"private", addRandomSuffix:false, allowOverwrite:false,
-          contentType:"application/json", token:process.env.BLOB_READ_WRITE_TOKEN
-        });
-      }
+      onUploadCompleted: async () => {}
     });
     return res.status(200).json(result);
   } catch (error) {
