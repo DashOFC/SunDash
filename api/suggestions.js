@@ -37,7 +37,6 @@ module.exports = async (req, res) => {
     }
   }
   if (req.method === "GET") {
-    if (!validAdmin(req)) return res.status(401).json({ error: "Acesso administrativo necessário." });
     try {
       const result = await list({ prefix: "suggestions/", limit: 1000, token: process.env.BLOB_READ_WRITE_TOKEN });
       const items = await Promise.all((result.blobs || []).map(async blob => {
