@@ -10,6 +10,8 @@
   const kicker = $("#page-kicker");
   const toast = $("#toast");
   let accountAcknowledged = localStorage.getItem("sundash-account-link-ack-v2") === "1" || sessionStorage.getItem("sundash-account-deferred") === "1";
+  const accountLinkStore = localStorage.getItem("sundash-account-link-store") || "";
+  const accountLinkReceivedAt = localStorage.getItem("sundash-account-link-received-at") || "";
   // A escolha antiga de ignorar era persistente; migra para ignorar somente nesta sessão.
   if (localStorage.getItem("sundash-account-deferred") === "1") localStorage.removeItem("sundash-account-deferred");
   let adminAuthenticated = false;
@@ -54,6 +56,8 @@
       status.textContent = "Link recebido (" + store.toUpperCase() + "). O SunDash não validou sua identidade com a Innersloth.";
       accountAcknowledged = true;
       localStorage.setItem("sundash-account-link-ack-v2", "1");
+      localStorage.setItem("sundash-account-link-store", store);
+      localStorage.setItem("sundash-account-link-received-at", new Date().toISOString());
       localStorage.removeItem("sundash-account-deferred");
       setTimeout(() => { gate.remove(); render(); notify("Link recebido. Conta ainda não verificada oficialmente."); }, 900);
     });
@@ -108,7 +112,11 @@
     return `<section class="panel"><h3>Compartilhe sua ideia</h3><p>Tem uma sugestão para melhorar a comunidade? Escreva abaixo.</p><form id="suggestion-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="suggestion-name">Seu nome</label><input id="suggestion-name" minlength="2" maxlength="32" pattern=".*\\S.*" required autocomplete="nickname" placeholder="Digite seu nome (2 a 32 caracteres)"></div><div class="field"><label for="suggestion">Descrição da sugestão</label><textarea id="suggestion" maxlength="600" required placeholder="Descreva sua ideia para o SunDash..."></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span id="suggestion-status" class="form-note" role="status">Nome obrigatório (2 a 32 caracteres) e descrição obrigatória.</span></form></section>${items}`;
   }
   function settings() {
-    return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Gerencie sua identificação no SunDash. Você pode continuar usando o aplicativo como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Abra o Account Management, escolha sua plataforma e conta, e depois cole o URL de retorno no SunDash.</small><span class="tag" style="display:inline-flex;margin-top:9px">NÃO CONECTADA</span></div><button class="button-primary" id="settings-connect-account">Iniciar conexão</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você pode explorar mods e sugestões sem vincular uma conta.</small></div><span class="tag">ATIVO</span></div><p class="form-note">A colagem do URL é uma identificação manual. O SunDash não recebe confirmação oficial de identidade da Innersloth.</p></section>`;
+    const linkReceived = localStorage.getItem("sundash-account-link-ack-v2") === "1" && !!localStorage.getItem("sundash-account-link-store");
+    const platform = localStorage.getItem("sundash-account-link-store") || "";
+    const statusLabel = linkReceived ? `LINK RECEBIDO · ${escapeHtml(platform.toUpperCase())} · NÃO VERIFICADO` : "NÃO CONECTADA";
+    const statusHelp = linkReceived ? "O link de retorno foi recebido neste dispositivo. A Innersloth não confirmou a identidade; isso ainda não é uma sessão autenticada." : "Nenhum link de retorno foi recebido ainda. Inicie a conexão para continuar.";
+    return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Gerencie sua identificação no SunDash. Você pode continuar usando o aplicativo como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Abra o Account Management, escolha sua plataforma e conta, e depois cole o URL de retorno no SunDash.</small><span class="tag" style="display:inline-flex;margin-top:9px">${statusLabel}</span><small>${statusHelp}</small></div><button class="button-primary" id="settings-connect-account">${linkReceived ? "Atualizar link" : "Iniciar conexão"}</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você pode explorar mods e sugestões sem vincular uma conta.</small></div><span class="tag">ATIVO</span></div><p class="form-note">O SunDash valida apenas o formato do link. Não há integração de autenticação oficial com a Innersloth neste momento.</p></section>`;
   }
   function profile() {
     return `<section class="panel"><h3>Perfil de convidado</h3><p>Você está navegando como convidado. Não é necessário criar uma conta para explorar o SunDash.</p><div class="list-item" style="margin-top:16px"><span class="tag">CONVIDADO</span><p>Seu perfil completo e sincronização de dados poderão ser adicionados em uma próxima atualização.</p></div></section>`;
