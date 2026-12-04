@@ -207,8 +207,19 @@
       try{
         if(window.SunDashNative && typeof window.SunDashNative.openAmongUs==="function"){
           const result=window.SunDashNative.openAmongUs();
-          if(status)status.textContent=result==="opened"?"Among Us foi aberto. Os mods selecionados ainda não são carregados dentro do jogo.":"Among Us não foi encontrado. Instale o jogo pela Google Play e tente novamente.";
-          notify(result==="opened"?"Abrindo Among Us…":"Among Us não está instalado neste dispositivo.");
+          if (result === "loader_opened") {
+            if (status) status.textContent = "FusionCore foi iniciado. Isso confirma a abertura do bootstrap, mas ainda não garante que o Among Us terminou de carregar.";
+            notify("Iniciando Among Us pelo FusionCore…");
+          } else if (result === "opened") {
+            if (status) status.textContent = "Among Us foi aberto diretamente. Esta rota não inicia o FusionCore nem carrega DLLs.";
+            notify("Abrindo Among Us…");
+          } else if (result === "launch_failed") {
+            if (status) status.textContent = "O Android não conseguiu iniciar o FusionCore. Verifique a instalação do SunDash.";
+            notify("Falha ao iniciar o FusionCore.");
+          } else {
+            if (status) status.textContent = "Among Us não foi encontrado. Instale o jogo pela Google Play e tente novamente.";
+            notify("Among Us não está instalado neste dispositivo.");
+          }
         }else{
           if(status)status.textContent="A abertura direta está disponível no APK Android. No PC, abra Among Us normalmente; integração de mods para Windows ainda não está pronta.";
           notify("Use o APK SunDash no Android para abrir o jogo pelo launcher.");
