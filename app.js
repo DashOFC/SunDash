@@ -98,14 +98,43 @@
     if (mf) mf.addEventListener("submit", e => { e.preventDefault(); const name=$("#mod-name").value.trim(), detail=$("#mod-detail").value.trim(), version=$("#mod-version").value.trim() || "—"; if(!name||!detail)return; state.mods.unshift({name,detail,version}); setTab("Visão geral"); notify("Mod adicionado ao painel!"); });
   }
   document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area==="host" && !adminAuthenticated) return; state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
+  function showAdminLogin() {
+    return new Promise(resolve => {
+      const overlay = document.createElement("div");
+      overlay.className = "admin-login-overlay";
+      overlay.innerHTML = `<section class="admin-login-card" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">
+        <button class="admin-login-close" type="button" aria-label="Fechar">×</button>
+        <div class="admin-login-emblem">☀</div>
+        <p class="admin-login-kicker">SUNDASH · ÁREA RESTRITA</p>
+        <h2 id="admin-login-title">Bem-vindo, Host</h2>
+        <p class="admin-login-description">Entre com sua senha para acessar o painel de administração.</p>
+        <label for="admin-password-field">Senha de administrador</label>
+        <div class="admin-password-wrap"><input id="admin-password-field" type="password" autocomplete="current-password" placeholder="Digite sua senha"><button type="button" class="admin-password-toggle">Mostrar</button></div>
+        <button type="button" class="admin-login-submit">Entrar no painel <span>→</span></button>
+        <p class="admin-login-footnote">Acesso exclusivo ao responsável pelo SunDash.</p>
+      </section>`;
+      document.body.appendChild(overlay);
+      const input=overlay.querySelector("#admin-password-field");
+      let settled=false;
+      const finish=value=>{if(settled)return;settled=true;overlay.classList.add("closing");setTimeout(()=>overlay.remove(),150);resolve(value);};
+      overlay.querySelector(".admin-login-close").addEventListener("click",()=>finish(null));
+      overlay.addEventListener("click",e=>{if(e.target===overlay)finish(null);});
+      overlay.querySelector(".admin-password-toggle").addEventListener("click",e=>{const visible=input.type==="password";input.type=visible?"text":"password";e.currentTarget.textContent=visible?"Ocultar":"Mostrar";});
+      const submit=()=>{if(!input.value){input.focus();input.classList.add("invalid");return;}finish(input.value);};
+      overlay.querySelector(".admin-login-submit").addEventListener("click",submit);
+      input.addEventListener("keydown",e=>{if(e.key==="Enter")submit();if(e.key==="Escape")finish(null);});
+      input.addEventListener("input",()=>input.classList.remove("invalid"));
+      requestAnimationFrame(()=>input.focus());
+    });
+  }
   const adminButton=$("#admin-login");
   adminButton.addEventListener("click", async () => {
     if(adminAuthenticated) {
       await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({logout:true})});
       adminAuthenticated=false; state.area="guest"; state.tab="Início"; adminButton.textContent="Painel admin"; render(); notify("Sessão administrativa encerrada."); return;
     }
-    const password=prompt("Digite a senha do painel administrativo:");
-    if(password===null) return;
+    const password = await showAdminLogin();
+    if (password === null) return;
     try {
       const response=await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
       if(!response.ok) throw new Error("Senha incorreta");
