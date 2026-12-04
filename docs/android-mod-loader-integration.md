@@ -41,3 +41,30 @@ This is not a drop-in Gradle dependency. Integrating it requires bringing in and
 - Do not modify or repackage the official Among Us APK.
 - Do not label a mod as Android-compatible based only on its filename or extension.
 - Do not report successful injection merely because the game process opened.
+
+## EriMods stack supplied by the project owner
+
+The owner reports that the Android EriMods build includes:
+- Microsoft .NET 10.0.12
+- BepInExFusion (All-Of-Us-Mods)
+- Il2CppInterop, MonoMod, HarmonyX
+- Dobby (jmpews)
+- Cpp2IL, LibCpp2IL, AsmResolver, Iced, Disarm, Capstone
+- Unity 2022.3.62f3
+
+This stack closely matches the public FusionCore architecture: FusionCore describes itself as an Android Unity IL2CPP modding framework, uses .NET 10.0, and uses a custom BepInEx Fusion fork. Its documentation warns that mods depending directly on MonoMod may need updates for its newer MonoMod version, and that PC assemblies are not automatically compatible with Android. See:
+- https://github.com/All-Of-Us-Mods/FusionCore
+- https://github.com/All-Of-Us-Mods/BepInExFusion
+- https://github.com/jmpews/Dobby
+
+A separate community implementation, Tb1281/BepInEx-Android, documents a similar chain: native bootstrap, Dobby hooks, CoreCLR hosting, BepInEx IL2CPP chainloader, Il2CppInterop and MonoMod. It pins dependencies and builds native artifacts from source rather than committing opaque binaries:
+- https://github.com/Tb1281/BepInEx-Android
+- https://github.com/Tb1281/BepInEx-Android/blob/main/launcher/README.md
+
+### Compatibility gate before enabling mods
+
+The reported Unity version (2022.3.62f3) is a target to verify, not proof that every EriMods plugin works in SunDash. Before integration is declared complete, compare the installed Among Us build's actual Unity version, ABI, IL2CPP metadata/native library layout, Android package and runtime requirements against the chosen bootstrap. Then test the plugin against that exact game build. The listed analysis libraries (Cpp2IL/LibCpp2IL/AsmResolver/Iced/Disarm/Capstone) are supporting tooling; they do not replace the native bootstrap, CoreCLR runtime, or game-specific compatibility work.
+
+### SunDash implementation direction
+
+Prefer integrating the documented open-source FusionCore/BepInEx Android stack as a separate native Android module, retaining SunDash's existing catalog, Host-only publishing rules, and mod activation UI. Do not mix the existing WebView bridge with injection logic: the native launcher must own the game launch/bootstrap lifecycle and expose a narrow, validated bridge for selecting installed Android-compatible plugins. Track upstream licenses and notices, pin source commits, verify downloaded/build artifacts by hash, and keep Windows-only DLLs out of Android profiles.
