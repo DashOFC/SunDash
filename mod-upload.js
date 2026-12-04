@@ -19,18 +19,26 @@ document.addEventListener("submit", async (event) => {
   button.textContent = "Enviando arquivo…";
   if(note) note.textContent = "Preparando envio seguro…";
   try {
-    const result = await upload(file.name, file, {
+    const result = await upload("mods/files/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g,"_"), file, {
       access:"private",
       handleUploadUrl:"/api/mod-upload",
       multipart:true,
       clientPayload:JSON.stringify({name,detail,version,kind,fileName:file.name}),
       onUploadProgress:({percentage})=>{ if(note) note.textContent = "Enviando: " + Math.round(percentage) + "%"; }
     });
-    if(note) note.textContent = "Upload concluído! Publicando no catálogo…";
+    if(note) note.textContent = "Arquivo enviado! Registrando no catálogo…";
+    const registered = await fetch("/api/mod-register", {
+      method:"POST",
+      credentials:"same-origin",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({pathname:result.pathname,name,detail,version,kind,fileName:file.name})
+    });
+    const registeredData = await registered.json();
+    if (!registered.ok) throw new Error(registeredData.error || "O arquivo subiu, mas não foi possível registrá-lo no catálogo.");
     const verify = await fetch("/api/mods",{cache:"no-store"});
     if (!verify.ok) throw new Error("Arquivo enviado, mas não foi possível atualizar o catálogo.");
     const data = await verify.json();
-    if (!Array.isArray(data.mods) || !data.mods.some(m=>m.fileName===file.name && m.name===name)) {
+    if (!Array.isArray(data.mods) || !data.mods.some(m=>m.id===registeredData.mod.id)) {
       throw new Error("O arquivo foi enviado. Aguarde alguns segundos e atualize a página para aparecer no catálogo.");
     }
     window.dispatchEvent(new CustomEvent("sundash:mods-updated",{detail:data.mods}));
