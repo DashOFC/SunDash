@@ -39,20 +39,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String openAmongUs() {
             try {
-                Intent launch = getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia");
-                if (launch == null) return "not_installed";
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia") == null) {
+                    return "not_installed";
+                }
+                Intent launch = new Intent(MainActivity.this, FusionLaunchActivity.class);
                 startActivity(launch);
-                return "opened";
+                return "loader_opened";
             } catch (Exception error) {
-                return "not_installed";
+                return "launch_failed";
             }
         }
     }
 
     @Override
     public void onBackPressed() {
-        // Keep Android's normal back behavior for now.
         super.onBackPressed();
     }
 }
