@@ -51,3 +51,9 @@
 .settings-row strong{font-size:13px;color:#e9f3ff}
 .settings-row small{margin-top:4px;color:#91a7c1;font-size:11px;line-height:1.45}
 @media(max-width:480px){.account-screenshots{gap:6px}.account-screenshots figure{padding:4px;border-radius:10px}.account-screenshots img{height:94px}.account-screenshots figcaption{font-size:8px}.settings-panel .settings-row{align-items:flex-start;flex-direction:column}}
+
+/* Account tutorial images: keep full screenshots visible, no cropping */
+.account-screenshots{align-items:stretch;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.account-screenshots figure{display:flex;flex-direction:column;justify-content:space-between}
+.account-screenshots img{height:150px;object-fit:contain;object-position:center;background:#050a12}
+@media(max-width:480px){.account-screenshots{gap:5px}.account-screenshots img{height:105px}}
