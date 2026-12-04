@@ -57,3 +57,10 @@
 .account-screenshots figure{display:flex;flex-direction:column;justify-content:space-between}
 .account-screenshots img{height:150px;object-fit:contain;object-position:center;background:#050a12}
 @media(max-width:480px){.account-screenshots{gap:5px}.account-screenshots img{height:105px}}
+
+/* Mod file picker and catalog downloads */
+#mod-file{display:block;width:100%;padding:13px;border:1px dashed #3b6586;border-radius:14px;background:#0b1728;color:#dcecff}
+#mod-file::file-selector-button{margin-right:12px;padding:9px 13px;border:0;border-radius:10px;background:#183b58;color:#eaf7ff;font-weight:700;cursor:pointer}
+#upload-status{display:block;min-height:20px;color:#69dff1}
+.mod-file-name{display:block;margin:10px 0;color:#8fa5c0;font-size:11px;overflow-wrap:anywhere}
+.mod-download{display:inline-flex;width:max-content;max-width:100%;margin-top:12px;text-decoration:none;align-items:center;justify-content:center}
