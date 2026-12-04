@@ -9,7 +9,7 @@
   const title = $("#page-title");
   const kicker = $("#page-kicker");
   const toast = $("#toast");
-  let accountAcknowledged = sessionStorage.getItem("sundash-account-link-ack-v2") === "1" || sessionStorage.getItem("sundash-account-deferred") === "1";
+  let accountAcknowledged = localStorage.getItem("sundash-account-link-ack-v2") === "1" || localStorage.getItem("sundash-account-deferred") === "1" || sessionStorage.getItem("sundash-account-link-ack-v2") === "1" || sessionStorage.getItem("sundash-account-deferred") === "1";
   let adminAuthenticated = false;
   let pendingSharedUrl = "";
   function showAccountGate() {
@@ -39,7 +39,7 @@
     document.body.appendChild(gate);
     const status = gate.querySelector("#account-link-status");
     if (pendingSharedUrl) { const shared = pendingSharedUrl; pendingSharedUrl = ""; setTimeout(() => { const field = gate.querySelector("#account-return-url"); if (!field || !gate.isConnected) return; field.value = shared; gate.querySelector("#account-submit-url").click(); }, 0); }
-    gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged = true; sessionStorage.setItem("sundash-account-deferred", "1"); gate.remove(); render(); notify("Você pode conectar sua conta depois nas Configurações."); });
+    gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged = true; localStorage.setItem("sundash-account-deferred", "1"); gate.remove(); render(); notify("Você pode conectar sua conta depois nas Configurações."); });
     gate.querySelector("#account-submit-url").addEventListener("click", () => {
       const field = gate.querySelector("#account-return-url");
       let parsed;
@@ -51,8 +51,8 @@
       field.value = "";
       status.textContent = "Link recebido (" + store.toUpperCase() + "). O SunDash não validou sua identidade com a Innersloth.";
       accountAcknowledged = true;
-      sessionStorage.setItem("sundash-account-link-ack-v2", "1");
-      sessionStorage.removeItem("sundash-account-deferred");
+      localStorage.setItem("sundash-account-link-ack-v2", "1");
+      localStorage.removeItem("sundash-account-deferred");
       setTimeout(() => { gate.remove(); render(); notify("Link recebido. Conta ainda não verificada oficialmente."); }, 900);
     });
   }
