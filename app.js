@@ -9,19 +9,40 @@
   const title = $("#page-title");
   const kicker = $("#page-kicker");
   const toast = $("#toast");
-  let accountAcknowledged = sessionStorage.getItem("sundash-account-link-ack") === "1";
+  let accountAcknowledged = sessionStorage.getItem("sundash-account-link-ack-v2") === "1";
   let adminAuthenticated = false;
   function showAccountGate() {
+    if (document.getElementById("account-gate")) return;
     const gate = document.createElement("div");
     gate.id = "account-gate";
-    gate.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(5,10,22,.96);backdrop-filter:blur(12px)";
-    gate.innerHTML = `<section style="width:min(100%,480px);padding:30px;border:1px solid #31516e;border-radius:18px;background:linear-gradient(145deg,#142b48,#0e192a);box-shadow:0 25px 80px #0009;text-align:center;color:#edf4ff;font-family:inherit"><div style="font-size:42px">☀</div><p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p><h1 style="font-size:27px;margin:10px 0">Conecte sua conta Among Us</h1><p style="font-size:13px;line-height:1.7;color:#a9bad2">Você será direcionado ao site oficial da Innersloth para vincular suas contas. Faça o login somente no domínio oficial <b>accounts.innersloth.com</b>.</p><a href="https://accounts.innersloth.com/" style="display:block;margin-top:22px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Conectar conta oficial ↗</a><button id="account-done" style="width:100%;margin-top:10px;padding:12px;border-radius:9px;border:1px solid #34516e;background:#172b43;color:#d8eaff;font-weight:700">Já concluí a conexão</button><p style="font-size:10px;color:#8193ad;line-height:1.5;margin:14px 0 0">O SunDash não recebe sua senha. Esta confirmação é manual; não verifica sua identidade nem o estado da conta.</p></section>`;
+    gate.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(5,10,22,.97);backdrop-filter:blur(12px);overflow:auto";
+    gate.innerHTML = `<section style="width:min(100%,500px);padding:28px;border:1px solid #31516e;border-radius:18px;background:linear-gradient(145deg,#142b48,#0e192a);box-shadow:0 25px 80px #0009;text-align:center;color:#edf4ff;font-family:inherit">
+      <img src="/icon.svg" alt="SunDash" style="width:76px;height:76px;object-fit:contain;border-radius:18px">
+      <p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p>
+      <h1 style="font-size:26px;margin:10px 0">Conectar conta Among Us</h1>
+      <p style="font-size:13px;line-height:1.65;color:#a9bad2">1. Abra o gerenciamento oficial da Innersloth e escolha <b>Google Play</b> (ou a plataforma da sua conta).<br>2. Depois de escolher a conta Google, copie o endereço completo que aparece na barra do navegador.<br>3. Volte ao SunDash e cole o link abaixo.</p>
+      <a href="https://accounts.innersloth.com/account-management" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
+      <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">Cole aqui o URL copiado</label>
+      <textarea id="account-return-url" rows="3" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
+      <button id="account-submit-url" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#55d9ed;color:#06121f;font-weight:800;cursor:pointer">Enviar link ao SunDash</button>
+      <p id="account-link-status" role="status" style="min-height:18px;font-size:11px;color:#9fb2ca;line-height:1.5;margin:12px 0 0">O URL pode conter um token temporário. Não o envie a outras pessoas.</p>
+      <p style="font-size:10px;color:#8193ad;line-height:1.5;margin:12px 0 0">Privacidade: o SunDash verifica apenas o domínio e os parâmetros no seu navegador. Não envia nem armazena o token e não consegue confirmar a conta com a Innersloth; esta etapa não é autenticação oficial.</p>
+    </section>`;
     document.body.appendChild(gate);
-    gate.querySelector("#account-done").addEventListener("click", () => {
+    const status = gate.querySelector("#account-link-status");
+    gate.querySelector("#account-submit-url").addEventListener("click", () => {
+      const field = gate.querySelector("#account-return-url");
+      let parsed;
+      try { parsed = new URL(field.value.trim()); } catch (_) { status.textContent = "Cole o endereço completo copiado da barra do navegador."; return; }
+      const validHost = parsed.protocol === "https:" && parsed.hostname === "accounts.innersloth.com" && parsed.pathname.startsWith("/account-management");
+      const hasToken = parsed.searchParams.has("token") && parsed.searchParams.has("store");
+      if (!validHost || !hasToken) { status.textContent = "Link não reconhecido. Use o URL completo de accounts.innersloth.com após escolher a conta."; return; }
+      const store = parsed.searchParams.get("store") || "plataforma";
+      field.value = "";
+      status.textContent = "Link recebido (" + store.toUpperCase() + "). O SunDash não validou sua identidade com a Innersloth.";
       accountAcknowledged = true;
-      sessionStorage.setItem("sundash-account-link-ack", "1");
-      gate.remove();
-      render();
+      sessionStorage.setItem("sundash-account-link-ack-v2", "1");
+      setTimeout(() => { gate.remove(); render(); notify("Link recebido. Conta ainda não verificada oficialmente."); }, 900);
     });
   }
   let toastTimer;
