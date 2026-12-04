@@ -27,3 +27,14 @@
 @keyframes adminFade{from{opacity:0}to{opacity:1}}@keyframes adminPop{from{opacity:0;transform:translateY(9px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:420px){.admin-login-overlay{padding:15px}.admin-login-card{padding:27px 21px 22px;border-radius:25px}}
 @media(prefers-reduced-motion:reduce){.admin-login-overlay,.admin-login-card{animation:none}}
+
+/* Account connection steps and platform logo strip */
+.account-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin:17px 0 14px;text-align:left}
+.account-step{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 10px;border:1px solid #263f5c;border-radius:13px;background:rgba(7,19,34,.48)}
+.account-step span{display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:9px;background:linear-gradient(145deg,#54e0ef,#369edb);color:#092034;font-size:12px;font-weight:900}
+.account-step p{margin:0;color:#d6e5f5;font-size:11px;line-height:1.35}
+.account-platforms{display:flex;align-items:stretch;justify-content:center;flex-wrap:nowrap;gap:7px;margin:12px 0 17px;overflow-x:auto;padding:3px 1px 8px;scrollbar-width:thin}
+.account-platform{display:flex;flex:1 0 0;min-width:0;max-width:76px;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:9px 5px;border:1px solid #2a425d;border-radius:13px;background:#0a1728}
+.account-platform img{display:block;width:25px;height:25px;object-fit:contain}
+.account-platform span{font-size:9px;line-height:1.15;color:#b8c9de;text-align:center;white-space:nowrap}
+@media(max-width:430px){.account-platforms{gap:5px}.account-platform{padding:8px 3px;border-radius:11px}.account-platform img{width:22px;height:22px}.account-platform span{font-size:8px}}
