@@ -2,8 +2,8 @@
   const $ = (s) => document.querySelector(s);
   const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [], modsLoaded: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
   const guestTabs = ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
-  const hostTabs = ["Visão geral", "Publicar mod", "Sugestões", "Solicitações"];
-  const icons = {"Início":"⌂","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗"};
+  const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações"];
+  const icons = {"Início":"⌂","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦"};
   const navigation = $("#navigation");
   const content = $("#content");
   const title = $("#page-title");
@@ -11,6 +11,7 @@
   const toast = $("#toast");
   let accountAcknowledged = sessionStorage.getItem("sundash-account-link-ack-v2") === "1" || sessionStorage.getItem("sundash-account-deferred") === "1";
   let adminAuthenticated = false;
+  let pendingSharedUrl = "";
   function showAccountGate() {
     if (document.getElementById("account-gate")) return;
     const gate = document.createElement("div");
@@ -37,6 +38,7 @@
     </section>`;
     document.body.appendChild(gate);
     const status = gate.querySelector("#account-link-status");
+    if (pendingSharedUrl) { const shared = pendingSharedUrl; pendingSharedUrl = ""; const field = gate.querySelector("#account-return-url"); field.value = shared; gate.querySelector("#account-submit-url").click(); }
     gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged = true; sessionStorage.setItem("sundash-account-deferred", "1"); gate.remove(); render(); notify("Você pode conectar sua conta depois nas Configurações."); });
     gate.querySelector("#account-submit-url").addEventListener("click", () => {
       const field = gate.querySelector("#account-return-url");
@@ -93,8 +95,8 @@
       const data = await response.json();
       state.mods = Array.isArray(data.mods) ? data.mods : [];
       state.modsLoaded = true;
-      if (state.tab === "Mods" || state.tab === "Jogar" || state.tab === "Publicar mod") render();
-    } catch(error) { notify("Não foi possível carregar os mods publicados."); }
+      render();
+    } catch(error) { state.modsLoaded = false; notify("Não foi possível carregar os mods publicados."); }
   }
   function suggestions() {
     const items = publicSuggestionsList("Sugestões da comunidade");
@@ -107,10 +109,14 @@
     return `<section class="panel"><h3>Perfil de convidado</h3><p>Você está navegando como convidado. Não é necessário criar uma conta para explorar o SunDash.</p><div class="list-item" style="margin-top:16px"><span class="tag">CONVIDADO</span><p>Seu perfil completo e sincronização de dados poderão ser adicionados em uma próxima atualização.</p></div></section>`;
   }
   function hostOverview() {
-    return `<section class="hero"><p class="eyebrow">PAINEL DO HOST</p><h2>Olá, Host <span class="cyan">☀</span></h2><p>Gerencie as publicações e acompanhe as ideias enviadas pela comunidade SunDash.</p><div class="hero-actions"><button class="button-primary" data-go="Publicar mod">＋ Publicar um mod</button><button class="button-secondary" data-go="Sugestões">Ver sugestões</button></div></section><div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods cadastrados nesta sessão</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões recebidas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">↗</span><strong>0</strong><span>Solicitações pendentes</span></article></div><section class="panel"><h3>Área de gerenciamento</h3><p>Use o menu para cadastrar um mod ou revisar as sugestões da comunidade. Nesta versão, os dados são demonstrativos e não são enviados para um servidor.</p></section>`;
+    return `<section class="hero"><p class="eyebrow">PAINEL DO HOST</p><h2>Olá, Host <span class="cyan">☀</span></h2><p>Gerencie as publicações e acompanhe as ideias enviadas pela comunidade SunDash.</p><div class="hero-actions"><button class="button-primary" data-go="Publicar mod">＋ Publicar um mod</button><button class="button-secondary" data-go="Gerenciar mods">Gerenciar mods</button><button class="button-secondary" data-go="Sugestões">Ver sugestões</button></div></section><div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões recebidas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">↗</span><strong>0</strong><span>Solicitações pendentes</span></article></div><section class="panel"><h3>Área de gerenciamento</h3><p>Use o menu para publicar, remover mods ou revisar as sugestões da comunidade.</p></section>`;
   }
   function publish() {
     return `<section class="panel"><h3>Publicar novo mod</h3><p>Escolha o arquivo diretamente do celular ou computador. Somente o Host pode publicar.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: EHR — Mod de funções"></div><div class="field"><label for="mod-kind">Tipo de mod</label><select id="mod-kind" required><option value="Mod de funções (EHR)">Mod de funções (EHR)</option><option value="DLL / Plugin">DLL / Plugin</option><option value="Pacote de funções">Pacote de funções</option><option value="Configuração">Configuração</option></select></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva as funções e compatibilidade do mod..."></textarea></div><div class="field"><label for="mod-file">Arquivo do mod</label><input id="mod-file" type="file" accept=".dll,.zip,.json,.7z,application/zip,application/json,application/octet-stream" required><small>Formatos aceitos: DLL, ZIP, JSON e 7Z · Até 250 MB</small></div><button class="button-primary" type="submit">Escolher e publicar mod</button><span id="upload-status" class="form-note">O seletor abrirá os arquivos deste dispositivo. O envio será feito para o armazenamento do SunDash.</span><p class="form-note">Arquivos enviados ficam disponíveis para download; o site não executa DLLs nem injeta mods no Among Us.</p></form></section>`;
+  }
+  function hostMods() {
+    if (!state.mods.length) return `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado</h3><p>Quando você publicar um mod, poderá removê-lo por aqui.</p><button class="button-primary" data-go="Publicar mod">＋ Publicar mod</button></div>`;
+    return `<div class="section-heading"><div><h2>Mods publicados</h2><p>Somente o Host pode remover publicações do catálogo.</p></div><button class="button-secondary" id="refresh-mods" type="button">Atualizar</button></div><div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Pacote do mod")}</small><button class="button-secondary mod-delete" type="button" data-delete-mod="${escapeHtml(m.id)}">Remover publicação</button></article>`).join("")}</div>`;
   }
   function hostSuggestions() {
     return publicSuggestionsList("Sugestões da comunidade", true);
@@ -136,7 +142,7 @@
   function render() {
     if (!accountAcknowledged) { content.innerHTML = ""; navigation.innerHTML = ""; showAccountGate(); return; }
     renderNav(); title.textContent = state.tab; kicker.textContent = state.area === "guest" ? "BEM-VINDO AO SUNDASH" : "GERENCIAMENTO DA COMUNIDADE";
-    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests};
+    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests};
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.go)));
     const connectAccount = $("#settings-connect-account");
@@ -161,11 +167,24 @@
     const sf = $("#suggestion-form");
     if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); const author=$("#suggestion-name").value.trim(); const status=$("#suggestion-status"); if(author.length<2||author.length>32){if(status)status.textContent="Digite um nome válido com pelo menos 2 caracteres."; $("#suggestion-name").focus(); return;} if(value.length<3||value.length>600){if(status)status.textContent="A descrição deve ter entre 3 e 600 caracteres."; $("#suggestion").focus(); return;} const submit=sf.querySelector("button[type=submit]"); if(status)status.textContent="Enviando sua sugestão…"; submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:author,text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render(); notify("Sugestão publicada para toda a comunidade!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
     if ((state.tab === "Mods" || state.tab === "Jogar") && !state.modsLoaded) loadMods();
-    if (state.area === "host" && state.tab === "Publicar mod" && !state.modsLoaded) loadMods();
+    if (state.area === "host" && !state.modsLoaded) loadMods();
     window.addEventListener("sundash:mods-updated", event => { state.mods = event.detail || []; state.modsLoaded = true; notify("Mod publicado no catálogo!"); });
     
   }
   document.addEventListener("click", async event => {
+    const deleteMod=event.target.closest("[data-delete-mod]");
+    if(deleteMod){
+      if(!adminAuthenticated || state.area!=="host"){notify("Apenas o Host pode remover mods.");return;}
+      const id=deleteMod.getAttribute("data-delete-mod");
+      if(!id || !confirm("Remover este mod do catálogo? O arquivo também será apagado do armazenamento.")) return;
+      deleteMod.disabled=true; deleteMod.textContent="Removendo…";
+      try{
+        const response=await fetch("/api/mod-delete",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+        const data=await response.json(); if(!response.ok) throw new Error(data.error || "Não foi possível remover o mod.");
+        state.mods=state.mods.filter(item=>item.id!==id); state.activeMods=state.activeMods.filter(value=>value!==id); localStorage.setItem("sundash-active-mods",JSON.stringify(state.activeMods)); state.modsLoaded=true; render(); notify("Mod removido do catálogo.");
+      }catch(error){deleteMod.disabled=false;deleteMod.textContent="Remover publicação";notify(error.message || "Falha ao remover mod.");}
+      return;
+    }
     const toggle=event.target.closest("[data-mod-toggle]");
     if(toggle){toggleMod(toggle.getAttribute("data-mod-toggle"));return;}
     const launch=event.target.closest("#launch-among-us");
@@ -253,5 +272,12 @@
     } catch(e) { notify("Acesso negado. Verifique a senha."); }
   });
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify("Você está na área do Host."); });
+  window.SunDashReceiveSharedUrl = (url) => {
+    if (typeof url !== "string" || !url.trim()) return;
+    pendingSharedUrl = url.trim();
+    if (!document.getElementById("account-gate")) showAccountGate();
+    else { const field=document.querySelector("#account-return-url"); if(field){field.value=pendingSharedUrl; pendingSharedUrl=""; document.querySelector("#account-submit-url").click();} }
+  };
   if (!accountAcknowledged) showAccountGate(); else render();
+  loadMods();
 })();
