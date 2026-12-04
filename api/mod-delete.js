@@ -8,7 +8,7 @@ function validAdmin(req) {
   if (!cookie) return false;
   const token = decodeURIComponent(cookie.slice("sundash_admin=".length));
   const [issued, signature] = token.split(".");
-  if (!/^\\d+$/.test(issued || "") || !signature) return false;
+  if (!/^\d+$/.test(issued || "") || !signature) return false;
   const age = Date.now() - Number(issued);
   if (age < 0 || age > 8 * 60 * 60 * 1000) return false;
   const expected = crypto.createHmac("sha256", secret).update(issued).digest("hex");
@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
   if (!/^[a-f0-9-]{36}$/i.test(id)) return res.status(400).json({ error: "Identificador de mod inválido." });
   const metaPath = "mods/meta/" + id + ".json";
   try {
-    const metadata = await get(metaPath, { access: "private", token: process.env.BLOB_READ_WRITE_TOKEN, useCache: false });
+    const metadata = await get(metaPath, { access: "private", token: process.env.BLOB_READ_WRITE_TOKEN });
     if (!metadata || !metadata.stream) return res.status(404).json({ error: "Mod não encontrado." });
     const record = await new Response(metadata.stream).json();
     const paths = [metaPath];
