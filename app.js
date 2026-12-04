@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [], modsLoaded: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
+  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [], modsLoaded: false, modsLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
   const guestTabs = ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações"];
   const icons = {"Início":"⌂","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦"};
@@ -38,7 +38,7 @@
     </section>`;
     document.body.appendChild(gate);
     const status = gate.querySelector("#account-link-status");
-    if (pendingSharedUrl) { const shared = pendingSharedUrl; pendingSharedUrl = ""; const field = gate.querySelector("#account-return-url"); field.value = shared; gate.querySelector("#account-submit-url").click(); }
+    if (pendingSharedUrl) { const shared = pendingSharedUrl; pendingSharedUrl = ""; setTimeout(() => { const field = gate.querySelector("#account-return-url"); if (!field || !gate.isConnected) return; field.value = shared; gate.querySelector("#account-submit-url").click(); }, 0); }
     gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged = true; sessionStorage.setItem("sundash-account-deferred", "1"); gate.remove(); render(); notify("Você pode conectar sua conta depois nas Configurações."); });
     gate.querySelector("#account-submit-url").addEventListener("click", () => {
       const field = gate.querySelector("#account-return-url");
@@ -89,6 +89,8 @@
     return `<section class="hero play-hero"><p class="eyebrow">CENTRAL DE JOGO</p><h2>Pronto para jogar?</h2><p>Confira os mods selecionados e abra o Among Us instalado neste dispositivo.</p><div class="hero-actions"><button class="button-primary" id="launch-among-us" type="button">▶ Abrir Among Us</button><button class="button-secondary" data-go="Mods" type="button">Gerenciar mods</button></div><p id="launch-status" class="form-note" style="margin-top:14px">Status do loader: em teste. O site gerencia a biblioteca; a inicialização do FusionCore acontece no APK Android. A seleção de mods ainda não garante que os plugins foram carregados.</p><p class="form-note">Se o jogo voltar para o launcher ou para a tela de login, isso indica que a inicialização nativa não terminou. Anote a última mensagem exibida no FusionCore.</p></section><section class="panel"><h3>Mods ativados · ${active.length}</h3>${list(active,true)}</section><section class="panel"><h3>Mods desativados</h3>${list(inactive,false)}</section>`;
   }
   async function loadMods() {
+    if (state.modsLoading || state.modsLoaded) return;
+    state.modsLoading = true;
     try {
       const response = await fetch("/api/mods",{cache:"no-store"});
       if (!response.ok) throw new Error("Falha ao carregar mods");
@@ -97,6 +99,7 @@
       state.modsLoaded = true;
       render();
     } catch(error) { state.modsLoaded = false; notify("Não foi possível carregar os mods publicados."); }
+    finally { state.modsLoading = false; }
   }
   function suggestions() {
     const items = publicSuggestionsList("Sugestões da comunidade");
