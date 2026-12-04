@@ -20,7 +20,20 @@
       <img src="/icon.svg" alt="SunDash" style="width:76px;height:76px;object-fit:contain;border-radius:18px">
       <p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p>
       <h1 style="font-size:26px;margin:10px 0">Conectar conta Among Us</h1>
-      <p style="font-size:13px;line-height:1.65;color:#a9bad2">1 - Escolha a sua plataforma.<br>2 - Escolha sua conta.<br>3 - Copie a URL completa que aparece na barra do navegador.<br>4 - Cole a URL no espaço abaixo.</p>
+      <div class="account-steps">
+        <div class="account-step"><span>1</span><p>Escolha a sua plataforma</p></div>
+        <div class="account-step"><span>2</span><p>Escolha sua conta</p></div>
+        <div class="account-step"><span>3</span><p>Copie a URL</p></div>
+        <div class="account-step"><span>4</span><p>Cole a URL nesse espaço</p></div>
+      </div>
+      <div class="account-platforms" aria-label="Plataformas disponíveis">
+        <div class="account-platform"><img src="https://cdn.simpleicons.org/steam/ffffff" alt="Steam"><span>Steam</span></div>
+        <div class="account-platform"><img src="https://cdn.simpleicons.org/epicgames/ffffff" alt="Epic Games"><span>Epic</span></div>
+        <div class="account-platform"><img src="https://cdn.simpleicons.org/googleplay/34a853" alt="Google Play"><span>Google Play</span></div>
+        <div class="account-platform"><img src="https://cdn.simpleicons.org/apple/ffffff" alt="Apple"><span>Apple</span></div>
+        <div class="account-platform"><img src="https://cdn.simpleicons.org/xbox/107c10" alt="Xbox"><span>Xbox</span></div>
+        <div class="account-platform"><img src="https://cdn.simpleicons.org/itchdotio/fa5c5c" alt="itch.io"><span>itch.io</span></div>
+      </div>
       <a href="https://accounts.innersloth.com/account-management" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
       <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">Cole aqui o URL copiado</label>
       <textarea id="account-return-url" rows="3" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
