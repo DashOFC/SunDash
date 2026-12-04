@@ -9,6 +9,7 @@ import android.webkit.WebResourceRequest;
 import android.content.Intent;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
+import android.webkit.CookieManager;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -48,6 +49,8 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new SunDashBridge(), "SunDashNative");
         web.setWebViewClient(new WebViewClient() {
@@ -135,7 +138,7 @@ public class MainActivity extends Activity {
         String shared = readSharedUrl(intent);
         if (!shared.isEmpty()) {
             pendingSharedUrl = shared;
-            deliverSharedUrl();
+            web.loadUrl(HOME);
         }
     }
 
