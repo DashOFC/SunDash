@@ -9,7 +9,6 @@ import android.webkit.WebResourceRequest;
 import android.content.Intent;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
-import android.webkit.JavascriptInterface;
 
 public class MainActivity extends Activity {
     private static final String HOME = "https://sundash.vercel.app/";
@@ -21,7 +20,6 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.setWebChromeClient(new WebChromeClient());
-        web.addJavascriptInterface(new SunDashBridge(), "SunDashNative");
         web.addJavascriptInterface(new SunDashBridge(), "SunDashNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
