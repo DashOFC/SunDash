@@ -76,8 +76,8 @@
     return `<div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p></article>`).join("")}</div>`;
   }
   function suggestions() {
-    const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><strong>Sugestão enviada</strong><p>${escapeHtml(s.text)}</p></article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Sua ideia pode aparecer aqui</h3><p>Envie sua sugestão. Ela será recebida no painel do Host.</p></div>`;
-    return `<section class="panel"><h3>Compartilhe sua ideia</h3><p>Tem uma sugestão para melhorar a comunidade? Escreva abaixo.</p><form id="suggestion-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="suggestion">Sua sugestão</label><textarea id="suggestion" maxlength="600" required placeholder="Queria que o SunDash tivesse..."></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span class="form-note">Máximo de 600 caracteres. Sua sugestão será enviada para o painel do Host.</span></form></section><div class="section-heading"><div><h2>Ideias enviadas</h2><p>Suas contribuições nesta sessão.</p></div></div>${items}`;
+    const items = publicSuggestionsList("Sugestões da comunidade");
+    return `<section class="panel"><h3>Compartilhe sua ideia</h3><p>Tem uma sugestão para melhorar a comunidade? Escreva abaixo.</p><form id="suggestion-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="suggestion">Sua sugestão</label><textarea id="suggestion" maxlength="600" required placeholder="Queria que o SunDash tivesse..."></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span class="form-note">Máximo de 600 caracteres. Sua sugestão será enviada para o painel do Host.</span></form></section>${items}`;
   }
   function settings() {
     return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Conecte sua conta Among Us quando quiser. Você pode continuar usando o SunDash como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Vincule sua plataforma e cole o URL de retorno.</small></div><button class="button-primary" id="settings-connect-account">Conectar conta</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você está livre para explorar sem conectar agora.</small></div><span class="tag">ATIVO</span></div></section>`;
@@ -92,7 +92,11 @@
     return `<section class="panel"><h3>Publicar novo mod</h3><p>Adicione as informações do mod para exibi-lo na área de convidados.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: Among Us — Modo especial"></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva o que esse mod oferece..."></textarea></div><button class="button-primary" type="submit">Publicar mod</button><span class="form-note">Publicação demonstrativa: o mod aparece no painel enquanto esta sessão estiver aberta.</span></form></section>`;
   }
   function hostSuggestions() {
-    return state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><span class="tag">NOVA IDEIA</span><p>${escapeHtml(s.text)}</p></article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Nenhuma sugestão por enquanto</h3><p>Quando os convidados enviarem ideias nesta sessão, elas aparecerão aqui.</p></div>`;
+    return publicSuggestionsList("Sugestões da comunidade");
+  }
+  function publicSuggestionsList(heading) {
+    const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><span class="tag">IDEIA DA COMUNIDADE</span><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small></article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Nenhuma sugestão ainda</h3><p>Quando alguém enviar uma ideia, ela aparecerá aqui para todos.</p></div>`;
+    return `<div class="section-heading"><div><h2>${heading}</h2><p>Todos podem ver as ideias enviadas pela comunidade.</p></div><button class="button-secondary" id="refresh-suggestions" type="button">Atualizar</button></div>${items}`;
   }
   async function loadAdminSuggestions() {
     try {
@@ -101,7 +105,7 @@
       const data = await response.json();
       state.suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
       state.suggestionsLoaded = true;
-      if (state.area === "host") render();
+      if (state.tab === "Sugestões") render();
     } catch (error) { notify("Não foi possível atualizar as sugestões."); }
   }
   function requests() {
@@ -116,9 +120,11 @@
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.go)));
     const connectAccount = $("#settings-connect-account");
     if (connectAccount) connectAccount.addEventListener("click", showAccountGate);
-    if (state.area === "host" && state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
+    if (state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
+    const refreshSuggestions = $("#refresh-suggestions");
+    if (refreshSuggestions) refreshSuggestions.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); });
     const sf = $("#suggestion-form");
-    if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); if(!value)return; const submit=sf.querySelector("button[type=submit]"); submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); render(); notify("Sugestão enviada para o Host!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
+    if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); if(!value)return; const submit=sf.querySelector("button[type=submit]"); submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render(); notify("Sugestão publicada para toda a comunidade!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
     const mf = $("#mod-form");
     if (mf) mf.addEventListener("submit", e => { e.preventDefault(); const name=$("#mod-name").value.trim(), detail=$("#mod-detail").value.trim(), version=$("#mod-version").value.trim() || "—"; if(!name||!detail)return; state.mods.unshift({name,detail,version}); setTab("Visão geral"); notify("Mod adicionado ao painel!"); });
   }
