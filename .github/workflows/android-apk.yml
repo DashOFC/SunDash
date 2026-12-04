@@ -83,7 +83,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish latest APK release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/feature/fusioncore-android-loader' || (github.ref == 'refs/heads/main' && hashFiles('android/app/src/main/java/com/dash/sundash/FusionLaunchActivity.java') != '')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
