@@ -20,10 +20,12 @@ function validAdmin(req) {
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "POST") {
+    const name = String((req.body && req.body.name) || "").trim();
     const text = String((req.body && req.body.text) || "").trim();
-    if (text.length < 3 || text.length > 600) return res.status(400).json({ error: "A sugestão deve ter entre 3 e 600 caracteres." });
+    if (name.length < 2 || name.length > 32) return res.status(400).json({ error: "Informe um nome entre 2 e 32 caracteres." });
+    if (text.length < 3 || text.length > 600) return res.status(400).json({ error: "A descrição deve ter entre 3 e 600 caracteres." });
     try {
-      const item = { id: crypto.randomUUID(), text, createdAt: new Date().toISOString() };
+      const item = { id: crypto.randomUUID(), name, text, createdAt: new Date().toISOString() };
       await put("suggestions/" + item.id + ".json", JSON.stringify(item), {
         access: "private",
         addRandomSuffix: false,
