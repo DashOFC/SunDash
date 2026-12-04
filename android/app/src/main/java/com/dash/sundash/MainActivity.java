@@ -12,11 +12,14 @@ import android.webkit.JavascriptInterface;
 
 public class MainActivity extends Activity {
     private static final String HOME = "https://sundash.vercel.app/";
+    private WebView web;
+    private String pendingSharedUrl = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        WebView web = new WebView(this);
+        pendingSharedUrl = readSharedUrl(getIntent());
+        web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.setWebChromeClient(new WebChromeClient());
@@ -30,12 +33,60 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 return true;
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                deliverSharedUrl();
+            }
         });
         setContentView(web);
         web.loadUrl(HOME);
     }
 
+    private String readSharedUrl(Intent intent) {
+        if (intent == null) return "";
+        String action = intent.getAction();
+        if (Intent.ACTION_SEND.equals(action)) {
+            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            return text == null ? "" : text.toString().trim();
+        }
+        if (Intent.ACTION_VIEW.equals(action)) {
+            Uri data = intent.getData();
+            return data == null ? "" : data.toString();
+        }
+        return "";
+    }
+
+    private void deliverSharedUrl() {
+        if (web == null || pendingSharedUrl.isEmpty()) return;
+        String shared = pendingSharedUrl;
+        pendingSharedUrl = "";
+        String quoted = org.json.JSONObject.quote(shared);
+        web.evaluateJavascript(
+            "if (window.SunDashReceiveSharedUrl) window.SunDashReceiveSharedUrl(" + quoted + ");",
+            null
+        );
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String shared = readSharedUrl(intent);
+        if (!shared.isEmpty()) {
+            pendingSharedUrl = shared;
+            deliverSharedUrl();
+        }
+    }
+
     public class SunDashBridge {
+        @JavascriptInterface
+        public String getSharedUrl() {
+            String shared = pendingSharedUrl;
+            pendingSharedUrl = "";
+            return shared;
+        }
+
         @JavascriptInterface
         public String openAmongUs() {
             try {
@@ -52,7 +103,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // Keep Android's normal back behavior for now.
+        if (web != null && web.canGoBack()) {
+            web.goBack();
+            return;
+        }
         super.onBackPressed();
     }
 }
