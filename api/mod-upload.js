@@ -7,7 +7,7 @@ function validAdmin(req) {
   if (!cookie) return false;
   const token = decodeURIComponent(cookie.slice("sundash_admin=".length));
   const [issued, signature] = token.split(".");
-  if (!/^\\d+$/.test(issued || "") || !signature) return false;
+  if (!/^\d+$/.test(issued || "") || !signature) return false;
   const age = Date.now() - Number(issued);
   if (age < 0 || age > 8 * 60 * 60 * 1000) return false;
   const expected = crypto.createHmac("sha256", secret).update(issued).digest("hex");
