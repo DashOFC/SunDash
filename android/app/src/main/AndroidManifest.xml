@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <queries>\n        <package android:name="com.innersloth.spacemafia" />\n    </queries>\n    <application
+
+    <queries>
+        <package android:name="com.innersloth.spacemafia" />
+    </queries>
+
+    <application
         android:allowBackup="false"
         android:icon="@drawable/sundash_icon"
         android:roundIcon="@drawable/sundash_icon"
