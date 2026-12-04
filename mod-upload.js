@@ -5,60 +5,61 @@ function formatSize(bytes) {
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
   return (bytes / (1024 * 1024)).toFixed(2) + " MB";
 }
-
-function bindDropzone(form) {
-  const input = form.querySelector("#mod-file");
-  const zone = form.querySelector("#mod-dropzone");
-  const label = form.querySelector("#mod-file-selected");
-  if (!input || !zone || !label || zone.dataset.bound === "1") return;
-  zone.dataset.bound = "1";
-
-  const showFile = file => {
-    if (!file) { label.textContent = "Nenhum arquivo selecionado"; return; }
-    label.textContent = file.name + " · " + formatSize(file.size);
-  };
-  input.addEventListener("change", () => showFile(input.files && input.files[0]));
-
-  ["dragenter", "dragover"].forEach(type => zone.addEventListener(type, event => {
-    event.preventDefault();
-    event.stopPropagation();
-    zone.classList.add("is-dragover");
-  }));
-  ["dragleave", "dragend"].forEach(type => zone.addEventListener(type, event => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!zone.contains(event.relatedTarget)) zone.classList.remove("is-dragover");
-  }));
-  zone.addEventListener("drop", event => {
-    event.preventDefault();
-    event.stopPropagation();
-    zone.classList.remove("is-dragover");
-    const files = event.dataTransfer && event.dataTransfer.files;
-    if (!files || !files.length) return;
-    const file = files[0];
-    const transfer = new DataTransfer();
-    transfer.items.add(file);
-    input.files = transfer.files;
-    showFile(file);
-    if (files.length > 1) {
-      const note = form.querySelector("#upload-status");
-      if (note) note.textContent = "Por enquanto, envie um arquivo de mod por vez.";
-    }
-  });
+function dropzoneFrom(target) {
+  return target && target.closest ? target.closest("#mod-dropzone") : null;
+}
+function setDroppedFile(zone, file) {
+  const input = zone && zone.querySelector("#mod-file");
+  const label = zone && zone.querySelector("#mod-file-selected");
+  if (!input || !file || !label) return;
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  input.files = transfer.files;
+  label.textContent = file.name + " · " + formatSize(file.size);
 }
 
+document.addEventListener("dragenter", event => {
+  const zone = dropzoneFrom(event.target);
+  if (!zone) return;
+  event.preventDefault();
+  zone.classList.add("is-dragover");
+});
 document.addEventListener("dragover", event => {
-  if (event.dataTransfer) event.preventDefault();
+  const zone = dropzoneFrom(event.target);
+  if (!zone) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  zone.classList.add("is-dragover");
+});
+document.addEventListener("dragleave", event => {
+  const zone = dropzoneFrom(event.target);
+  if (!zone) return;
+  if (!zone.contains(event.relatedTarget)) zone.classList.remove("is-dragover");
 });
 document.addEventListener("drop", event => {
-  if (!event.target.closest || !event.target.closest("#mod-dropzone")) event.preventDefault();
+  const zone = dropzoneFrom(event.target);
+  if (!zone) { event.preventDefault(); return; }
+  event.preventDefault();
+  zone.classList.remove("is-dragover");
+  const files = event.dataTransfer && event.dataTransfer.files;
+  if (!files || !files.length) return;
+  setDroppedFile(zone, files[0]);
+  if (files.length > 1) {
+    const note = zone.closest("form")?.querySelector("#upload-status");
+    if (note) note.textContent = "Por enquanto, envie um arquivo de mod por vez.";
+  }
+});
+document.addEventListener("change", event => {
+  if (!event.target || event.target.id !== "mod-file") return;
+  const file = event.target.files && event.target.files[0];
+  const label = event.target.closest("#mod-dropzone")?.querySelector("#mod-file-selected");
+  if (label) label.textContent = file ? file.name + " · " + formatSize(file.size) : "Nenhum arquivo selecionado";
 });
 
 document.addEventListener("submit", async event => {
   const form = event.target;
   if (!form || form.id !== "mod-form") return;
   event.preventDefault();
-  bindDropzone(form);
   const fileInput = form.querySelector("#mod-file");
   const file = fileInput && fileInput.files && fileInput.files[0];
   const name = form.querySelector("#mod-name").value.trim();
@@ -108,15 +109,4 @@ document.addEventListener("submit", async event => {
     button.disabled = false;
     button.textContent = "Publicar mod";
   }
-});
-
-document.addEventListener("change", event => {
-  if (event.target && event.target.id === "mod-file") {
-    const form = event.target.closest("#mod-form");
-    if (form) bindDropzone(form);
-  }
-});
-document.addEventListener("click", event => {
-  const form = event.target.closest && event.target.closest("#mod-form");
-  if (form) bindDropzone(form);
 });
