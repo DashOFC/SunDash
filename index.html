@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#080d1b">
   <meta name="application-name" content="SunDash">
-  <link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#080d1b"><meta name="description" content="SunDash — comunidade de mods e sugestões. Feito por Dash.">
   <title>SunDash — Feito por Dash</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <div id="update-notice" hidden style="position:sticky;top:0;z-index:9000;padding:12px 18px;background:#153a54;border-bottom:1px solid #4bd9f4;color:#eafaff;text-align:center;font:600 13px system-ui"><span id="update-copy">Nova versão disponível.</span> <a id="update-download" href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk" style="display:inline-block;margin-left:10px;color:#06121f;background:#58d9ed;padding:8px 12px;border-radius:8px;text-decoration:none;font-weight:800">Baixar nova versão</a></div>
   <div id="app">
     <aside class="sidebar">
       <a class="brand" href="#" aria-label="SunDash início">
@@ -39,7 +40,6 @@
       <footer>SunDash <span>•</span> Feito por <b>Dash</b> <span>•</span> Projeto comunitário <span>•</span> <a href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk" download style="color:#4bd9f4">Baixar APK</a></footer>
     </main>
   </div>
-  <div id="update-notice" hidden style="position:sticky;top:0;z-index:9000;padding:12px 18px;background:#153a54;border-bottom:1px solid #4bd9f4;color:#eafaff;text-align:center;font:600 13px system-ui"><span id="update-copy">Nova versão disponível.</span> <a id="update-download" href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk" style="display:inline-block;margin-left:10px;color:#06121f;background:#58d9ed;padding:8px 12px;border-radius:8px;text-decoration:none;font-weight:800">Baixar nova versão</a></div>
   <div class="toast" id="toast" role="status"></div>
   <script src="/app.js" defer></script><script src="/updates.js" defer></script>
 </body>
