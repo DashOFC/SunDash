@@ -7,7 +7,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.content.Intent;
-import android.net.Uri;
+import android.net.Uri;\nimport android.webkit.JavascriptInterface;
 
 public class MainActivity extends Activity {
     private static final String HOME = "https://sundash.vercel.app/";
@@ -18,7 +18,7 @@ public class MainActivity extends Activity {
         WebView web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient());\n        web.addJavascriptInterface(new SunDashBridge(), "SunDashNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
