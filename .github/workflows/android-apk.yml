@@ -38,6 +38,9 @@ jobs:
           rm -f android/app/src/fusioncore/java/dev/allofus/fusioncore/tools/FusionConfig.kt
           test -f android/app/src/fusioncore/assets/BepInEx-arm64.zip
 
+      - name: Add persistent FusionCore launch diagnostics
+        run: python android/scripts/patch_fusioncore_diagnostics.py
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
