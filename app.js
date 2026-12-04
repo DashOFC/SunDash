@@ -102,10 +102,10 @@
     return `<section class="panel"><h3>Publicar novo mod</h3><p>Escolha o arquivo diretamente do celular ou computador. Somente o Host pode publicar.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: EHR — Mod de funções"></div><div class="field"><label for="mod-kind">Tipo de mod</label><select id="mod-kind" required><option value="Mod de funções (EHR)">Mod de funções (EHR)</option><option value="DLL / Plugin">DLL / Plugin</option><option value="Pacote de funções">Pacote de funções</option><option value="Configuração">Configuração</option></select></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva as funções e compatibilidade do mod..."></textarea></div><div class="field"><label for="mod-file">Arquivo do mod</label><input id="mod-file" type="file" accept=".dll,.zip,.json,.7z,application/zip,application/json,application/octet-stream" required><small>Formatos aceitos: DLL, ZIP, JSON e 7Z · Até 250 MB</small></div><button class="button-primary" type="submit">Escolher e publicar mod</button><span id="upload-status" class="form-note">O seletor abrirá os arquivos deste dispositivo. O envio será feito para o armazenamento do SunDash.</span><p class="form-note">Arquivos enviados ficam disponíveis para download; o site não executa DLLs nem injeta mods no Among Us.</p></form></section>`;
   }
   function hostSuggestions() {
-    return publicSuggestionsList("Sugestões da comunidade");
+    return publicSuggestionsList("Sugestões da comunidade", true);
   }
-  function publicSuggestionsList(heading) {
-    const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><span class="tag">SUGESTÃO DA COMUNIDADE</span><strong>${escapeHtml(s.name || "Visitante")}</strong><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small></article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Nenhuma sugestão ainda</h3><p>Quando alguém enviar uma ideia, ela aparecerá aqui para todos.</p></div>`;
+  function publicSuggestionsList(heading, allowDelete = false) {
+    const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><span class="tag">SUGESTÃO DA COMUNIDADE</span><strong>${escapeHtml(s.name || "Visitante")}</strong><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small>${allowDelete ? `<button class="button-secondary suggestion-delete" type="button" data-delete-suggestion="${escapeHtml(s.id)}">Apagar mensagem</button>` : ""}</article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Nenhuma sugestão ainda</h3><p>Quando alguém enviar uma ideia, ela aparecerá aqui para todos.</p></div>`;
     return `<div class="section-heading"><div><h2>${heading}</h2><p>Todos podem ver as ideias enviadas pela comunidade.</p></div><button class="button-secondary" id="refresh-suggestions" type="button">Atualizar</button></div>${items}`;
   }
   async function loadAdminSuggestions() {
@@ -133,6 +133,20 @@
     if (state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
     const refreshSuggestions = $("#refresh-suggestions");
     if (refreshSuggestions) refreshSuggestions.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); });
+    content.querySelectorAll("[data-delete-suggestion]").forEach(button => button.addEventListener("click", async () => {
+      const id = button.dataset.deleteSuggestion;
+      if (!id || !window.confirm("Apagar esta sugestão permanentemente?")) return;
+      button.disabled = true;
+      button.textContent = "Apagando…";
+      try {
+        const response = await fetch("/api/suggestions", {method:"DELETE",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Não foi possível apagar.");
+        state.suggestions = state.suggestions.filter(item => item.id !== id);
+        render();
+        notify("Sugestão apagada.");
+      } catch(error) { button.disabled = false; button.textContent = "Apagar mensagem"; notify(error.message || "Falha ao apagar sugestão."); }
+    }));
     const sf = $("#suggestion-form");
     if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); const author=$("#suggestion-name").value.trim(); const status=$("#suggestion-status"); if(author.length<2||author.length>32){if(status)status.textContent="Digite um nome válido com pelo menos 2 caracteres."; $("#suggestion-name").focus(); return;} if(value.length<3||value.length>600){if(status)status.textContent="A descrição deve ter entre 3 e 600 caracteres."; $("#suggestion").focus(); return;} const submit=sf.querySelector("button[type=submit]"); if(status)status.textContent="Enviando sua sugestão…"; submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:author,text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render(); notify("Sugestão publicada para toda a comunidade!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
     if (state.tab === "Mods" && !state.modsLoaded) loadMods();
