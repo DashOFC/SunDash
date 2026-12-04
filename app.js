@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [] };
+  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [], modsLoaded: false };
   const guestTabs = ["Início", "Mods", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Publicar mod", "Sugestões", "Solicitações"];
   const icons = {"Início":"⌂","Mods":"✦","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗"};
@@ -72,8 +72,18 @@
     <section class="panel"><h3>Novidades</h3><p>Estamos preparando o espaço para receber os primeiros mods e ideias da comunidade. Use a aba <b>Mods</b> para acompanhar as publicações e <b>Sugestões</b> para mandar sua ideia.</p></section>`;
   }
   function mods() {
-    if (!state.mods.length) return `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado ainda</h3><p>Assim que o Host publicar os primeiros mods, eles vão aparecer aqui. Volte em breve para conferir as novidades!</p></div>`;
-    return `<div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p></article>`).join("")}</div>`;
+    if (!state.mods.length) return `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado ainda</h3><p>Quando o Host publicar DLLs ou pacotes de funções, eles aparecerão aqui para baixar.</p></div>`;
+    return `<div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Arquivo do mod")}</small><a class="button-primary mod-download" href="/api/mod-download?id=${encodeURIComponent(m.id)}">⬇ Baixar ${escapeHtml(m.fileName || "mod")}</a></article>`).join("")}</div>`;
+  }
+  async function loadMods() {
+    try {
+      const response = await fetch("/api/mods",{cache:"no-store"});
+      if (!response.ok) throw new Error("Falha ao carregar mods");
+      const data = await response.json();
+      state.mods = Array.isArray(data.mods) ? data.mods : [];
+      state.modsLoaded = true;
+      if (state.tab === "Mods" || state.tab === "Publicar mod") render();
+    } catch(error) { notify("Não foi possível carregar os mods publicados."); }
   }
   function suggestions() {
     const items = publicSuggestionsList("Sugestões da comunidade");
@@ -89,7 +99,7 @@
     return `<section class="hero"><p class="eyebrow">PAINEL DO HOST</p><h2>Olá, Host <span class="cyan">☀</span></h2><p>Gerencie as publicações e acompanhe as ideias enviadas pela comunidade SunDash.</p><div class="hero-actions"><button class="button-primary" data-go="Publicar mod">＋ Publicar um mod</button><button class="button-secondary" data-go="Sugestões">Ver sugestões</button></div></section><div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods cadastrados nesta sessão</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões recebidas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">↗</span><strong>0</strong><span>Solicitações pendentes</span></article></div><section class="panel"><h3>Área de gerenciamento</h3><p>Use o menu para cadastrar um mod ou revisar as sugestões da comunidade. Nesta versão, os dados são demonstrativos e não são enviados para um servidor.</p></section>`;
   }
   function publish() {
-    return `<section class="panel"><h3>Publicar novo mod</h3><p>Adicione as informações do mod para exibi-lo na área de convidados.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: Among Us — Modo especial"></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva o que esse mod oferece..."></textarea></div><button class="button-primary" type="submit">Publicar mod</button><span class="form-note">Publicação demonstrativa: o mod aparece no painel enquanto esta sessão estiver aberta.</span></form></section>`;
+    return `<section class="panel"><h3>Publicar novo mod</h3><p>Escolha o arquivo diretamente do celular ou computador. Somente o Host pode publicar.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: EHR — Mod de funções"></div><div class="field"><label for="mod-kind">Tipo de mod</label><select id="mod-kind" required><option value="Mod de funções (EHR)">Mod de funções (EHR)</option><option value="DLL / Plugin">DLL / Plugin</option><option value="Pacote de funções">Pacote de funções</option><option value="Configuração">Configuração</option></select></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva as funções e compatibilidade do mod..."></textarea></div><div class="field"><label for="mod-file">Arquivo do mod</label><input id="mod-file" type="file" accept=".dll,.zip,.json,.7z,application/zip,application/json,application/octet-stream" required><small>Formatos aceitos: DLL, ZIP, JSON e 7Z · Até 250 MB</small></div><button class="button-primary" type="submit">Escolher e publicar mod</button><span id="upload-status" class="form-note">O seletor abrirá os arquivos deste dispositivo. O envio será feito para o armazenamento do SunDash.</span><p class="form-note">Arquivos enviados ficam disponíveis para download; o site não executa DLLs nem injeta mods no Among Us.</p></form></section>`;
   }
   function hostSuggestions() {
     return publicSuggestionsList("Sugestões da comunidade");
@@ -125,8 +135,10 @@
     if (refreshSuggestions) refreshSuggestions.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); });
     const sf = $("#suggestion-form");
     if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); if(!value)return; const submit=sf.querySelector("button[type=submit]"); submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render(); notify("Sugestão publicada para toda a comunidade!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
-    const mf = $("#mod-form");
-    if (mf) mf.addEventListener("submit", e => { e.preventDefault(); const name=$("#mod-name").value.trim(), detail=$("#mod-detail").value.trim(), version=$("#mod-version").value.trim() || "—"; if(!name||!detail)return; state.mods.unshift({name,detail,version}); setTab("Visão geral"); notify("Mod adicionado ao painel!"); });
+    if (state.tab === "Mods" && !state.modsLoaded) loadMods();
+    if (state.area === "host" && state.tab === "Publicar mod" && !state.modsLoaded) loadMods();
+    window.addEventListener("sundash:mods-updated", event => { state.mods = event.detail || []; state.modsLoaded = true; notify("Mod publicado no catálogo!"); });
+    
   }
   document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area==="host" && !adminAuthenticated) return; state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
   function showAdminLogin() {
