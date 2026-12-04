@@ -10,6 +10,7 @@
   const kicker = $("#page-kicker");
   const toast = $("#toast");
   let accountAcknowledged = sessionStorage.getItem("sundash-account-link-ack") === "1";
+  let adminAuthenticated = false;
   function showAccountGate() {
     const gate = document.createElement("div");
     gate.id = "account-gate";
@@ -35,7 +36,7 @@
     navigation.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
   }
   function home() {
-    return `<section class="hero"><p class="eyebrow">SUA COMUNIDADE, SEU ESPAÇO</p><h2>Bem-vindo ao <span class="cyan">SunDash</span> ☀</h2><p>Um espaço para descobrir novidades, acompanhar mods e compartilhar ideias com a comunidade. O projeto está começando — fique por perto!</p><div class="hero-actions"><button class="button-primary" data-go="Mods">Explorar mods <span aria-hidden="true">→</span></button><button class="button-secondary" data-go="Sugestões">Enviar sugestão</button></div></section>
+    return `<section class="hero"><p class="eyebrow">SUA COMUNIDADE, SEU ESPAÇO</p><h2>Bem-vindo ao <span class="cyan">SunDash</span> ☀</h2><p>Um espaço para descobrir novidades, acompanhar mods e compartilhar ideias com a comunidade. O projeto está começando — fique por perto!</p><div class="hero-actions"><button class="button-primary" data-go="Mods">Explorar mods <span aria-hidden="true">→</span></button><button class="button-secondary" data-go="Sugestões">Enviar sugestão</button><a class="button-secondary" href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk" style="text-decoration:none">⬇ Baixar APK</a></div></section>
     <div class="section-heading"><div><h2>Seu painel</h2><p>Um resumo rápido da comunidade SunDash.</p></div></div>
     <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong>1.0</strong><span>Versão do SunDash</span></article></div>
     <section class="panel"><h3>Novidades</h3><p>Estamos preparando o espaço para receber os primeiros mods e ideias da comunidade. Use a aba <b>Mods</b> para acompanhar as publicações e <b>Sugestões</b> para mandar sua ideia.</p></section>`;
@@ -75,7 +76,21 @@
     const mf = $("#mod-form");
     if (mf) mf.addEventListener("submit", e => { e.preventDefault(); const name=$("#mod-name").value.trim(), detail=$("#mod-detail").value.trim(), version=$("#mod-version").value.trim() || "—"; if(!name||!detail)return; state.mods.unshift({name,detail,version}); setTab("Visão geral"); notify("Mod adicionado ao painel!"); });
   }
-  document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
+  document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area==="host" && !adminAuthenticated) return; state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
+  const adminButton=$("#admin-login");
+  adminButton.addEventListener("click", async () => {
+    if(adminAuthenticated) {
+      await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({logout:true})});
+      adminAuthenticated=false; state.area="guest"; state.tab="Início"; adminButton.textContent="Painel admin"; render(); notify("Sessão administrativa encerrada."); return;
+    }
+    const password=prompt("Digite a senha do painel administrativo:");
+    if(password===null) return;
+    try {
+      const response=await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
+      if(!response.ok) throw new Error("Senha incorreta");
+      adminAuthenticated=true; state.area="host"; state.tab="Visão geral"; adminButton.textContent="Sair do admin"; render(); notify("Acesso administrativo autorizado.");
+    } catch(e) { notify("Acesso negado. Verifique a senha."); }
+  });
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify("Você está na área do Host."); });
   if (!accountAcknowledged) showAccountGate(); else render();
 })();
