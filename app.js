@@ -1,7 +1,7 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [], modsLoaded: false };
-  const guestTabs = ["Início", "Mods", "Sugestões", "Perfil", "Configurações"];
+  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [], modsLoaded: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
+  const guestTabs = ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Publicar mod", "Sugestões", "Solicitações"];
   const icons = {"Início":"⌂","Mods":"✦","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗"};
   const navigation = $("#navigation");
@@ -71,9 +71,20 @@
     <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong>1.1.0</strong><span>Versão do SunDash</span></article></div>
     <section class="panel"><h3>Novidades</h3><p>Estamos preparando o espaço para receber os primeiros mods e ideias da comunidade. Use a aba <b>Mods</b> para acompanhar as publicações e <b>Sugestões</b> para mandar sua ideia.</p></section>`;
   }
+  function isModActive(id) { return state.activeMods.includes(id); }
+  function toggleMod(id) {
+    state.activeMods = isModActive(id) ? state.activeMods.filter(value => value !== id) : [...state.activeMods, id];
+    localStorage.setItem("sundash-active-mods", JSON.stringify(state.activeMods));
+    render();
+  }
   function mods() {
-    if (!state.mods.length) return `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado ainda</h3><p>Quando o Host publicar DLLs ou pacotes de funções, eles aparecerão aqui para baixar.</p></div>`;
-    return `<div class="section-heading"><div><h2>Mods disponíveis</h2><p>Baixe os mods publicados pelo Host.</p></div><button class="button-secondary" id="refresh-mods" type="button">Atualizar</button></div><div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Arquivo do mod")}</small><a class="button-primary mod-download" href="/api/mod-download?id=${encodeURIComponent(m.id)}">⬇ Baixar ${escapeHtml(m.fileName || "mod")}</a></article>`).join("")}</div>`;
+    if (!state.mods.length) return `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado ainda</h3><p>Quando o Host publicar mods, eles aparecerão aqui para você ativar ou desativar.</p></div>`;
+    return `<div class="section-heading"><div><h2>Biblioteca de mods</h2><p>Ative os mods que deseja selecionar para sua próxima partida.</p></div><button class="button-secondary" id="refresh-mods" type="button">Atualizar</button></div><div class="grid">${state.mods.map(m => { const active=isModActive(m.id); return `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Pacote do mod")}</small><button class="${active ? "button-secondary" : "button-primary"} mod-toggle" type="button" data-mod-toggle="${escapeHtml(m.id)}">${active ? "✓ Ativado · Desativar" : "Ativar mod"}</button><small class="form-note mod-state-note">${active ? "Selecionado na aba Jogar" : "Ainda não selecionado"}</small></article>`; }).join("")}</div><p class="form-note" style="margin-top:16px">A seleção fica salva neste dispositivo. O carregamento do mod dentro do jogo ainda depende da integração nativa compatível.</p>`;
+  }
+  function play() {
+    const active=state.mods.filter(m=>isModActive(m.id)), inactive=state.mods.filter(m=>!isModActive(m.id));
+    const list=(items,enabled)=>items.length ? `<div class="list">${items.map(m=>`<article class="list-item play-mod-row"><div><strong>${escapeHtml(m.name)}</strong><p>${escapeHtml(m.detail)}</p></div><span class="tag">${enabled?"ATIVADO":"DESATIVADO"}</span></article>`).join("")}</div>` : `<p class="form-note">${enabled?"Nenhum mod ativado.":"Nenhum mod desativado."}</p>`;
+    return `<section class="hero play-hero"><p class="eyebrow">CENTRAL DE JOGO</p><h2>Pronto para jogar?</h2><p>Confira os mods selecionados e abra o Among Us instalado neste dispositivo.</p><div class="hero-actions"><button class="button-primary" id="launch-among-us" type="button">▶ Abrir Among Us</button><button class="button-secondary" data-go="Mods" type="button">Gerenciar mods</button></div><p id="launch-status" class="form-note" style="margin-top:14px">O SunDash abrirá o jogo. A aplicação automática dos mods ainda está em desenvolvimento.</p></section><section class="panel"><h3>Mods ativados · ${active.length}</h3>${list(active,true)}</section><section class="panel"><h3>Mods desativados</h3>${list(inactive,false)}</section>`;
   }
   async function loadMods() {
     try {
@@ -82,7 +93,7 @@
       const data = await response.json();
       state.mods = Array.isArray(data.mods) ? data.mods : [];
       state.modsLoaded = true;
-      if (state.tab === "Mods" || state.tab === "Publicar mod") render();
+      if (state.tab === "Mods" || state.tab === "Jogar" || state.tab === "Publicar mod") render();
     } catch(error) { notify("Não foi possível carregar os mods publicados."); }
   }
   function suggestions() {
@@ -125,7 +136,7 @@
   function render() {
     if (!accountAcknowledged) { content.innerHTML = ""; navigation.innerHTML = ""; showAccountGate(); return; }
     renderNav(); title.textContent = state.tab; kicker.textContent = state.area === "guest" ? "BEM-VINDO AO SUNDASH" : "GERENCIAMENTO DA COMUNIDADE";
-    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests};
+    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests};
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.go)));
     const connectAccount = $("#settings-connect-account");
@@ -149,12 +160,31 @@
     }));
     const sf = $("#suggestion-form");
     if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); const author=$("#suggestion-name").value.trim(); const status=$("#suggestion-status"); if(author.length<2||author.length>32){if(status)status.textContent="Digite um nome válido com pelo menos 2 caracteres."; $("#suggestion-name").focus(); return;} if(value.length<3||value.length>600){if(status)status.textContent="A descrição deve ter entre 3 e 600 caracteres."; $("#suggestion").focus(); return;} const submit=sf.querySelector("button[type=submit]"); if(status)status.textContent="Enviando sua sugestão…"; submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:author,text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render(); notify("Sugestão publicada para toda a comunidade!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
-    if (state.tab === "Mods" && !state.modsLoaded) loadMods();
+    if ((state.tab === "Mods" || state.tab === "Jogar") && !state.modsLoaded) loadMods();
     if (state.area === "host" && state.tab === "Publicar mod" && !state.modsLoaded) loadMods();
     window.addEventListener("sundash:mods-updated", event => { state.mods = event.detail || []; state.modsLoaded = true; notify("Mod publicado no catálogo!"); });
     
   }
   document.addEventListener("click", async event => {
+    const toggle=event.target.closest("[data-mod-toggle]");
+    if(toggle){toggleMod(toggle.getAttribute("data-mod-toggle"));return;}
+    const launch=event.target.closest("#launch-among-us");
+    if(launch){
+      const status=document.querySelector("#launch-status");
+      launch.disabled=true;launch.textContent="Abrindo Among Us…";
+      try{
+        if(window.SunDashNative && typeof window.SunDashNative.openAmongUs==="function"){
+          const result=window.SunDashNative.openAmongUs();
+          if(status)status.textContent=result==="opened"?"Among Us foi aberto. Os mods selecionados ainda não são carregados dentro do jogo.":"Among Us não foi encontrado. Instale o jogo pela Google Play e tente novamente.";
+          notify(result==="opened"?"Abrindo Among Us…":"Among Us não está instalado neste dispositivo.");
+        }else{
+          if(status)status.textContent="A abertura direta está disponível no APK Android. No PC, abra Among Us normalmente; integração de mods para Windows ainda não está pronta.";
+          notify("Use o APK SunDash no Android para abrir o jogo pelo launcher.");
+        }
+      }catch(error){if(status)status.textContent="Não foi possível abrir o jogo neste dispositivo.";notify("Falha ao abrir Among Us.");}
+      finally{launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
+    }
+
     const refreshMods = event.target.closest("#refresh-mods");
     if (refreshMods) { refreshMods.disabled = true; refreshMods.textContent = "Atualizando…"; state.modsLoaded = false; await loadMods(); return; }
     const refreshSuggestions = event.target.closest("#refresh-suggestions");
