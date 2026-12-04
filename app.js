@@ -21,17 +21,17 @@
       <img src="/icon.svg" alt="SunDash" style="width:76px;height:76px;object-fit:contain;border-radius:18px">
       <p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p>
       <h1 style="font-size:26px;margin:10px 0">Conectar conta Among Us</h1>
-      <div class="account-screenshots" aria-label="Passo a passo visual"><figure><img src="/assets/account-management.webp" alt="1. Escolha sua plataforma no Account Management"><figcaption>1 · Escolha a plataforma</figcaption></figure><figure><img src="/assets/google-account.webp" alt="2. Escolha sua conta Google"><figcaption>2 · Escolha sua conta</figcaption></figure><figure><img src="/assets/sundash-paste-url.webp" alt="3 e 4. Copie e cole a URL no SunDash"><figcaption>4 · Cole a URL no SunDash</figcaption></figure></div>
+      <div class="account-screenshots" aria-label="Passo a passo visual"><figure><img src="/assets/account-management.webp" alt="1. Escolha sua plataforma no Account Management"><figcaption>1 · Escolha a plataforma</figcaption></figure><figure><img src="/assets/google-account.webp" alt="2. Escolha sua conta Google"><figcaption>2 · Escolha sua conta</figcaption></figure></div>
       <div class="account-steps">
         <div class="account-step"><span>1</span><p>Escolha a sua plataforma</p></div>
         <div class="account-step"><span>2</span><p>Escolha sua conta</p></div>
-        <div class="account-step"><span>3</span><p>Copie a URL completa na barra do navegador</p></div>
-        <div class="account-step"><span>4</span><p>Cole a URL nesse espaço do SunDash</p></div>
+        <div class="account-step"><span>3</span><p>Na página aberta dentro do SunDash, toque em “Compartilhar link” na barra superior</p></div>
+        <div class="account-step"><span>4</span><p>Escolha SunDash no menu de compartilhamento. O link será recebido automaticamente.</p></div>
       </div>
       <a href="https://accounts.innersloth.com/account-management" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
-      <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">Cole aqui o URL copiado</label>
+      <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">URL recebido pelo compartilhamento (ou cole manualmente)</label>
       <textarea id="account-return-url" rows="3" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
-      <button id="account-submit-url" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#55d9ed;color:#06121f;font-weight:800;cursor:pointer">Enviar link ao SunDash</button>
+      <button id="account-submit-url" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#55d9ed;color:#06121f;font-weight:800;cursor:pointer">Confirmar link recebido</button>
       <button id="account-skip" type="button" class="account-skip-button">Não quero logar ainda</button>
       <p id="account-link-status" role="status" style="min-height:18px;font-size:11px;color:#9fb2ca;line-height:1.5;margin:12px 0 0">O URL pode conter um token temporário. Não o envie a outras pessoas.</p>
       <p style="font-size:10px;color:#8193ad;line-height:1.5;margin:12px 0 0">Privacidade: o SunDash verifica apenas o domínio e os parâmetros no seu navegador. Não envia nem armazena o token e não consegue confirmar a conta com a Innersloth; esta etapa não é autenticação oficial.</p>
