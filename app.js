@@ -73,7 +73,7 @@
   }
   function mods() {
     if (!state.mods.length) return `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado ainda</h3><p>Quando o Host publicar DLLs ou pacotes de funções, eles aparecerão aqui para baixar.</p></div>`;
-    return `<div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Arquivo do mod")}</small><a class="button-primary mod-download" href="/api/mod-download?id=${encodeURIComponent(m.id)}">⬇ Baixar ${escapeHtml(m.fileName || "mod")}</a></article>`).join("")}</div>`;
+    return `<div class="section-heading"><div><h2>Mods disponíveis</h2><p>Baixe os mods publicados pelo Host.</p></div><button class="button-secondary" id="refresh-mods" type="button">Atualizar</button></div><div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Arquivo do mod")}</small><a class="button-primary mod-download" href="/api/mod-download?id=${encodeURIComponent(m.id)}">⬇ Baixar ${escapeHtml(m.fileName || "mod")}</a></article>`).join("")}</div>`;
   }
   async function loadMods() {
     try {
@@ -154,6 +154,30 @@
     window.addEventListener("sundash:mods-updated", event => { state.mods = event.detail || []; state.modsLoaded = true; notify("Mod publicado no catálogo!"); });
     
   }
+  document.addEventListener("click", async event => {
+    const refreshMods = event.target.closest("#refresh-mods");
+    if (refreshMods) { refreshMods.disabled = true; refreshMods.textContent = "Atualizando…"; state.modsLoaded = false; await loadMods(); return; }
+    const refreshSuggestions = event.target.closest("#refresh-suggestions");
+    if (refreshSuggestions) { refreshSuggestions.disabled = true; refreshSuggestions.textContent = "Atualizando…"; await loadAdminSuggestions(); return; }
+    const deleteButton = event.target.closest("[data-delete-suggestion]");
+    if (deleteButton) {
+      if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode apagar mensagens."); return; }
+      const id = deleteButton.getAttribute("data-delete-suggestion");
+      if (!id || !confirm("Tem certeza de que deseja apagar esta sugestão?")) return;
+      deleteButton.disabled = true; deleteButton.textContent = "Apagando…";
+      try {
+        const response = await fetch("/api/suggestions", {method:"DELETE",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Não foi possível apagar.");
+        state.suggestions = state.suggestions.filter(item => item.id !== id);
+        render();
+        notify("Mensagem apagada.");
+      } catch(error) {
+        deleteButton.disabled = false; deleteButton.textContent = "Apagar mensagem";
+        notify(error.message || "Falha ao apagar mensagem.");
+      }
+    }
+  });
   document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area==="host" && !adminAuthenticated) return; state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
   function showAdminLogin() {
     return new Promise(resolve => {
