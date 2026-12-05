@@ -20,8 +20,6 @@ import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -114,7 +112,13 @@ public final class SunDashModInstaller {
             for (ModFile mod : selected) {
                 File source = new File(stage, mod.fileName);
                 File destination = new File(pluginRoot, mod.fileName);
-                Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                if (destination.exists() && !destination.delete()) {
+                    throw new IOException("Não foi possível substituir a DLL anterior: " + mod.fileName);
+                }
+                if (!source.renameTo(destination)) {
+                    copyFile(source, destination);
+                    if (!source.delete()) Log.w(TAG, "Could not remove staged DLL: " + source.getAbsolutePath());
+                }
             }
 
             preferences.edit().putStringSet(PREF_MANAGED_FILES, new HashSet<>(nextManaged)).apply();
@@ -227,6 +231,15 @@ public final class SunDashModInstaller {
             if (signature[0] != 'P' || signature[1] != 'E' || signature[2] != 0 || signature[3] != 0) {
                 throw new IOException("A DLL não contém um cabeçalho PE válido.");
             }
+        }
+    }
+
+    private static void copyFile(File source, File destination) throws IOException {
+        try (FileInputStream in = new FileInputStream(source);
+             FileOutputStream out = new FileOutputStream(destination, false)) {
+            byte[] buffer = new byte[32 * 1024];
+            int count;
+            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
         }
     }
 
