@@ -229,6 +229,7 @@
   }
 
   function hostDiagnostics() {
+    const nativeExportAvailable = !!(window.SunDashNative && typeof window.SunDashNative.exportDiagnostics === "function");
     const items = state.diagnostics.length
       ? state.diagnostics.map(item => `<article class="panel diagnostic-card" style="margin-top:14px">
           <div class="section-heading">
@@ -243,7 +244,7 @@
       : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>Nenhum diagnóstico salvo</h3><p>Cole abaixo o relatório exportado pelo SunDash Android. Depois de salvar, ele ficará disponível aqui para consulta.</p></div>`;
     return `<section class="panel">
       <p class="eyebrow">FERRAMENTAS DO HOST</p><h3>Diagnósticos do Android</h3>
-      <p>Para trazer um relatório, abra Configurações no APK, toque em <b>Enviar relatório</b>, copie o texto compartilhado e cole no campo abaixo.</p>
+      <p>Quando o painel estiver aberto pelo APK Android, use o botão para gerar o relatório neste aparelho. O Android abrirá o compartilhamento; copie o texto e cole no campo abaixo.</p><button class="button-secondary" id="diagnostic-export-device" type="button" ${nativeExportAvailable ? "" : "disabled"}>Gerar relatório deste aparelho</button><small class="form-note">No navegador do PC, cole aqui o relatório compartilhado pelo celular.</small>
       <form id="diagnostic-form" class="form-grid" style="margin-top:18px">
         <div class="field"><label for="diagnostic-device">Identificação do teste</label><input id="diagnostic-device" maxlength="60" value="Teste Android" placeholder="Ex.: Celular do teste"></div>
         <div class="field"><label for="diagnostic-report">Relatório completo</label><textarea id="diagnostic-report" rows="9" maxlength="45000" required placeholder="Cole aqui o texto completo do relatório de diagnóstico..."></textarea><small>Máximo de 45.000 caracteres. O conteúdo será armazenado de forma privada.</small></div>
@@ -312,6 +313,11 @@
         notify("Sugestão apagada.");
       } catch(error) { button.disabled = false; button.textContent = "Apagar mensagem"; notify(error.message || "Falha ao apagar sugestão."); }
     }));
+    const exportDeviceDiagnostics = $("#diagnostic-export-device");
+    if (exportDeviceDiagnostics) exportDeviceDiagnostics.addEventListener("click", () => {
+      if (window.SunDashNative && typeof window.SunDashNative.exportDiagnostics === "function") window.SunDashNative.exportDiagnostics();
+      else notify("Abra o painel pelo APK Android para gerar um relatório neste aparelho.");
+    });
     const refreshDiagnostics = $("#refresh-diagnostics");
     if (refreshDiagnostics) refreshDiagnostics.addEventListener("click", () => loadDiagnostics());
     const diagnosticForm = $("#diagnostic-form");
