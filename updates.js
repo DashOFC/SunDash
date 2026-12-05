@@ -1,5 +1,5 @@
 (() => {
-  const CURRENT_VERSION = "1.1.0";
+  const CURRENT_VERSION = "1.2.3";
   const RELEASE_APK = "https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk";
   fetch("/version.json?check=" + Date.now(), { cache: "no-store" })
     .then(r => { if (!r.ok) throw new Error("version unavailable"); return r.json(); })
