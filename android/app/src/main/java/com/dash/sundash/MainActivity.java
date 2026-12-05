@@ -1,6 +1,7 @@
 package com.dash.sundash;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
@@ -10,6 +11,12 @@ import android.content.Intent;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
 import android.webkit.CookieManager;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -23,6 +30,7 @@ public class MainActivity extends Activity {
     private LinearLayout accountToolbar;
     private String pendingSharedUrl = "";
     private int sharedDeliveryAttempts = 0;
+    private boolean updateCheckStarted = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,6 +87,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 updateAccountToolbar(url);
                 deliverSharedUrl();
+                checkForSunDashUpdateAfterSplash();
             }
         });
 
@@ -91,6 +100,82 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
         web.loadUrl(HOME);
+    }
+
+
+    private void checkForSunDashUpdateAfterSplash() {
+        if (updateCheckStarted) return;
+        updateCheckStarted = true;
+        // The website splash screen hides itself after two seconds. Check only after it has finished.
+        web.postDelayed(() -> new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL("https://sundash.vercel.app/version.json?nativeCheck=" + System.currentTimeMillis());
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(10000);
+                connection.setUseCaches(false);
+                connection.setRequestProperty("Cache-Control", "no-cache");
+                try (InputStream input = connection.getInputStream();
+                     ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[4096];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    JSONObject info = new JSONObject(output.toString(StandardCharsets.UTF_8.name()));
+                    String latestVersion = info.optString("version", "").trim();
+                    String apkUrl = info.optString("apkUrl",
+                        "https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk").trim();
+                    String installedVersion = getPackageManager()
+                        .getPackageInfo(getPackageName(), 0).versionName;
+                    if (!latestVersion.isEmpty() && compareVersions(latestVersion, installedVersion) > 0) {
+                        runOnUiThread(() -> showSunDashUpdateDialog(latestVersion, apkUrl));
+                    }
+                }
+            } catch (Exception ignored) {
+                // Do not block launcher usage if the update service is temporarily unavailable.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }).start(), 2400);
+    }
+
+    private int compareVersions(String first, String second) {
+        String[] a = first.split("\\.");
+        String[] b = (second == null ? "" : second).split("\\.");
+        for (int i = 0; i < Math.max(a.length, b.length); i++) {
+            int av = i < a.length ? parseVersionPart(a[i]) : 0;
+            int bv = i < b.length ? parseVersionPart(b[i]) : 0;
+            if (av != bv) return av > bv ? 1 : -1;
+        }
+        return 0;
+    }
+
+    private int parseVersionPart(String part) {
+        try {
+            String digits = part.replaceAll("[^0-9].*$", "");
+            return digits.isEmpty() ? 0 : Integer.parseInt(digits);
+        } catch (Exception ignored) {
+            return 0;
+        }
+    }
+
+    private void showSunDashUpdateDialog(String latestVersion, String apkUrl) {
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this)
+            .setTitle("Atualização disponível")
+            .setMessage("Uma nova versão do SunDash (" + latestVersion + ") está disponível!\n\nDeseja atualizar agora?")
+            .setCancelable(true)
+            .setPositiveButton("Atualizar agora", (dialog, which) -> {
+                try {
+                    Intent download = new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl));
+                    startActivity(download);
+                } catch (Exception ignored) {
+                    android.widget.Toast.makeText(this, "Não foi possível abrir o download.", android.widget.Toast.LENGTH_LONG).show();
+                }
+            })
+            .setNegativeButton("Não quero atualizar ainda", (dialog, which) -> dialog.dismiss())
+            .show();
     }
 
     private void updateAccountToolbar(String url) {
