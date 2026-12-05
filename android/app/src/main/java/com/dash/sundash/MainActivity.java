@@ -228,7 +228,7 @@ public class MainActivity extends Activity {
             SunDashDiagnostics.mark(this, "bootstrap_activity_started", "FusionLaunchActivity accepted launch request");
             return "loader_opened";
         } catch (Exception error) {
-            SunDashDiagnostics.mark(this, "launcher_error", Log.getStackTraceString(error));
+            SunDashDiagnostics.mark(this, "launcher_error", error.toString());
             return "launch_failed";
         }
     }
