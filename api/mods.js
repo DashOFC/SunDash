@@ -9,7 +9,15 @@ module.exports = async (req, res) => {
       if (!file || !file.stream) return null;
       return await new Response(file.stream).json();
     }));
-    const mods = items.filter(Boolean).map(({id,name,detail,version,kind,fileName,size,createdAt})=>({id,name,detail,version,kind,fileName,size,createdAt})).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+    const ordered = items.filter(Boolean).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+    const seenFiles = new Set();
+    const uniqueItems = ordered.filter(item => {
+      const key = String(item.filePath || item.id || "");
+      if (seenFiles.has(key)) return false;
+      seenFiles.add(key);
+      return true;
+    });
+    const mods = uniqueItems.map(({id,name,detail,version,kind,fileName,size,createdAt})=>({id,name,detail,version,kind,fileName,size,createdAt}));
     return res.status(200).json({mods});
   } catch(error) {
     console.error("Could not list mods",error);
