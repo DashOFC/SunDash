@@ -9,10 +9,22 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="description" content="SunDash — comunidade de mods e sugestões. Feito por Dash.">
   <title>SunDash — Feito por Dash</title>
-  <script>if (window.SunDashNative) document.documentElement.classList.add("native-app");</script>
+  <script>
+    if (window.SunDashNative) document.documentElement.classList.add("native-app");
+    try { if (localStorage.getItem("sundash-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (_) {}
+  </script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+
+  <div id="startup-screen" class="startup-screen" role="status" aria-label="SunDash carregando">
+    <div class="startup-brand">
+      <img src="/icon.svg" alt="" class="startup-logo">
+      <div class="startup-name">SunDash</div>
+      <div class="startup-credit">Feito por Dash</div>
+    </div>
+  </div>
+
   <div id="update-notice" hidden style="position:sticky;top:0;z-index:9000;padding:12px 18px;background:#153a54;border-bottom:1px solid #4bd9f4;color:#eafaff;text-align:center;font:600 13px system-ui"><span id="update-copy">Nova versão disponível.</span> <a id="update-download" href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk" style="display:inline-block;margin-left:10px;color:#06121f;background:#58d9ed;padding:8px 12px;border-radius:8px;text-decoration:none;font-weight:800">Baixar nova versão</a></div>
   <div id="app">
     <aside class="sidebar">
@@ -20,7 +32,7 @@
         <img class="brand-logo" src="/icon.svg" alt="Ícone SunDash">
         <span><strong>Sun<span class="cyan">Dash</span></strong><small>Feito por <b>Dash</b></small></span>
       </a>
-      <a class="discord-invite native-only" href="https://discord.gg/rRnBcGPaz" target="_blank" rel="noopener noreferrer">Entre no meu Discord: <span>discord.gg/rRnBcGPaz</span></a>
+      <a class="discord-invite" href="https://discord.gg/5bNbH7bU8F" target="_blank" rel="noopener noreferrer">Entre no meu Discord: <span>discord.gg/5bNbH7bU8F</span></a>
       <p class="eyebrow area-label">ÁREA ATUAL</p>
       <div class="switcher">
         <button class="mode-button active" data-area="guest">Convidado</button>
@@ -44,5 +56,17 @@
   </div>
   <div class="toast" id="toast" role="status"></div>
   <script src="/app.js" defer></script><script type="module" src="/mod-upload.js"></script><script src="/updates.js" defer></script>
+
+  <script>
+    (() => {
+      const splash = document.getElementById("startup-screen");
+      if (!splash) return;
+      window.setTimeout(() => {
+        splash.classList.add("startup-screen-hidden");
+        window.setTimeout(() => splash.remove(), 320);
+      }, 2000);
+    })();
+  </script>
+
 </body>
 </html>
