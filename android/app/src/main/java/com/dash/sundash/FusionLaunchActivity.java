@@ -54,35 +54,14 @@ public final class FusionLaunchActivity extends Activity {
     private void prepareModsAndLaunch() {
         if (bootstrapStarted || isFinishing()) return;
         if (getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia") == null) {
-            Toast.makeText(this, "Among Us não está instalado.", Toast.LENGTH_LONG).show();
-            finish();
-            return;
+            Toast.makeText(this, "Among Us não está instalado.", Toast.LENGTH_LONG).show(); finish(); return;
         }
-
         String selectedMods = getIntent().getStringExtra(EXTRA_SELECTED_MODS);
         if (selectedMods == null || selectedMods.trim().isEmpty()) selectedMods = "[]";
-        final String payload = selectedMods;
-
-        new Thread(() -> {
-            try {
-                int installed = SunDashModInstaller.installSelectedMods(
-                        this,
-                        payload,
-                        message -> setStatus(message)
-                );
-                setStatus(installed == 0
-                        ? "Nenhuma DLL selecionada. Iniciando FusionCore…"
-                        : installed + " DLL(s) preparada(s). Iniciando FusionCore…");
-                runOnUiThread(() -> launchBootstrap());
-            } catch (Exception error) {
-                setStatus("Não foi possível preparar os mods:\n" + error.getMessage()
-                        + "\n\nVolte ao SunDash, confira se os arquivos são DLLs Android e tente novamente.");
-                Toast.makeText(this, "Falha ao preparar os mods.", Toast.LENGTH_LONG).show();
-            }
-        }, "sundash-mod-install").start();
+        launchBootstrap(selectedMods);
     }
 
-    private void launchBootstrap() {
+    private void launchBootstrap(String selectedMods) {
         if (bootstrapStarted || isFinishing()) return;
         bootstrapStarted = true;
         try {
@@ -90,6 +69,7 @@ public final class FusionLaunchActivity extends Activity {
             intent.putExtra(BootstrapActivity.EXTRA_TARGET_PACKAGE, "com.innersloth.spacemafia");
             intent.putExtra(BootstrapActivity.EXTRA_USE_ORIGINAL_LIBUNITY, false);
             intent.putExtra(BootstrapActivity.EXTRA_USE_IL2CPP2MONO, false);
+            intent.putExtra(EXTRA_SELECTED_MODS, selectedMods);
             startActivity(intent);
             finish();
         } catch (Exception error) {
