@@ -1,7 +1,7 @@
 {
-  "version": "1.2.6",
+  "version": "1.2.7",
   "apkUrl": "https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk",
   "amongUsLatestVersion": "2026.12.1",
   "amongUsSupportedVersion": "2026.12.1",
-  "notes": "Verificação de versão do Among Us e do SunDash antes de iniciar o jogo."
+  "notes": "Verificação de versão e diagnóstico ampliado de logs BepInEx."
 }
