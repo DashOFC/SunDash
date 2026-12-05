@@ -30,7 +30,7 @@
         <div class="account-step"><span>1</span><p>Escolha a sua plataforma</p></div>
         <div class="account-step"><span>2</span><p>Escolha sua conta</p></div>
         <div class="account-step"><span>3</span><p>Na página aberta dentro do SunDash, toque em “Compartilhar link” na barra superior</p></div>
-        <div class="account-step"><span>4</span><p>Escolha SunDash no menu de compartilhamento. O link será recebido automaticamente.</p></div>
+        <div class="account-step"><span>4</span><p>Escolha SunDash no menu de compartilhamento. O link será recebido e você voltará para a tela principal do app.</p></div>
       </div>
       <a href="https://accounts.innersloth.com/account-management" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
       <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">URL recebido pelo compartilhamento (ou cole manualmente)</label>
@@ -71,12 +71,12 @@
       localStorage.setItem("sundash-account-link-received-at", new Date().toISOString());
       localStorage.removeItem("sundash-account-deferred");
 
-      status.textContent = "Link reconhecido. Abrindo o painel oficial da Innersloth…";
+      status.textContent = "Link recebido. Voltando para o SunDash…";
       field.value = "";
-      notify("Abrindo o painel oficial da Innersloth…");
       setTimeout(() => {
         gate.remove();
-        window.location.assign(parsed.toString());
+        render();
+        notify("Link recebido. Você já voltou para o SunDash; a confirmação da conta continua sendo feita pela Innersloth.");
       }, 250);
     });
   }
@@ -110,7 +110,7 @@
   function play() {
     const active=state.mods.filter(m=>isModActive(m.id)), inactive=state.mods.filter(m=>!isModActive(m.id));
     const list=(items,enabled)=>items.length ? `<div class="list">${items.map(m=>`<article class="list-item play-mod-row"><div><strong>${escapeHtml(m.name)}</strong><p>${escapeHtml(m.detail)}</p></div><span class="tag">${enabled?"ATIVADO":"DESATIVADO"}</span></article>`).join("")}</div>` : `<p class="form-note">${enabled?"Nenhum mod ativado.":"Nenhum mod desativado."}</p>`;
-    return `<section class="hero play-hero"><p class="eyebrow">CENTRAL DE JOGO</p><h2>Pronto para jogar?</h2><p>Confira os mods selecionados e abra o Among Us instalado neste dispositivo.</p><div class="hero-actions"><button class="button-primary" id="launch-among-us" type="button">▶ Abrir Among Us</button><button class="button-secondary" data-go="Mods" type="button">Gerenciar mods</button></div><p id="launch-status" class="form-note" style="margin-top:14px">Status do loader: em teste. O site gerencia a biblioteca; a inicialização do FusionCore acontece no APK Android. A seleção de mods ainda não garante que os plugins foram carregados.</p><p class="form-note">Se o jogo voltar para o launcher ou para a tela de login, isso indica que a inicialização nativa não terminou. Anote a última mensagem exibida no FusionCore.</p></section><section class="panel"><h3>Mods ativados · ${active.length}</h3>${list(active,true)}</section><section class="panel"><h3>Mods desativados</h3>${list(inactive,false)}</section>`;
+    return `<section class="hero play-hero"><p class="eyebrow">CENTRAL DE JOGO</p><h2>Pronto para jogar?</h2><p>Confira os mods selecionados e abra o Among Us instalado neste dispositivo.</p><div class="hero-actions"><button class="button-primary" id="launch-among-us" type="button">▶ Abrir Among Us</button><button class="button-secondary" data-go="Mods" type="button">Gerenciar mods</button></div><p id="launch-status" class="form-note" style="margin-top:14px">Ao abrir o jogo, o APK sincroniza as DLLs selecionadas com BepInEx/plugins antes de iniciar o FusionCore. Use somente DLLs preparadas para Android ARM64, IL2CPP e a versão instalada do Among Us.</p><p class="form-note">Arquivos ZIP, 7Z e configurações ainda não são instalados como plugins. Uma DLL de Windows ou incompatível pode não carregar mesmo sendo copiada corretamente.</p></section><section class="panel"><h3>Mods ativados · ${active.length}</h3>${list(active,true)}</section><section class="panel"><h3>Mods desativados</h3>${list(inactive,false)}</section>`;
   }
   async function loadMods() {
     if (state.modsLoading || state.modsLoaded) return;
@@ -134,7 +134,7 @@
     const platform = localStorage.getItem("sundash-account-link-store") || "";
     const statusLabel = linkReceived ? `LINK RECEBIDO · ${escapeHtml(platform.toUpperCase())} · NÃO VERIFICADO` : "NÃO CONECTADA";
     const statusHelp = linkReceived ? "O link foi recebido e encaminhado ao painel oficial. Confira lá quais plataformas estão vinculadas; o SunDash não lê nem confirma o estado da conta." : "Nenhum link de retorno foi recebido ainda. Inicie a conexão para continuar.";
-    return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Gerencie sua identificação no SunDash. Você pode continuar usando o aplicativo como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Abra o Account Management, entre pela plataforma do jogo e, quando compartilhar o link com o SunDash, ele abrirá o painel oficial para você continuar a vinculação.</small><span class="tag" style="display:inline-flex;margin-top:9px">${statusLabel}</span><small>${statusHelp}</small></div><button class="button-primary" id="settings-connect-account">${linkReceived ? "Atualizar link" : "Iniciar conexão"}</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você pode explorar mods e sugestões sem vincular uma conta.</small></div><span class="tag">ATIVO</span></div><p class="form-note">A autenticação e a união de plataformas acontecem diretamente no painel oficial da Innersloth. O SunDash não armazena o token nem recebe a confirmação final da vinculação.</p></section>`;
+    return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Gerencie sua identificação no SunDash. Você pode continuar usando o aplicativo como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Abra o Account Management e entre pela plataforma do jogo. Ao compartilhar o link com o SunDash, você volta para esta tela; a confirmação final da vinculação continua no painel oficial.</small><span class="tag" style="display:inline-flex;margin-top:9px">${statusLabel}</span><small>${statusHelp}</small></div><button class="button-primary" id="settings-connect-account">${linkReceived ? "Atualizar link" : "Iniciar conexão"}</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você pode explorar mods e sugestões sem vincular uma conta.</small></div><span class="tag">ATIVO</span></div><p class="form-note">A autenticação e a união de plataformas acontecem diretamente no painel oficial da Innersloth. O SunDash não armazena o token nem recebe a confirmação final da vinculação.</p></section>`;
   }
   function profile() {
     return `<section class="panel"><h3>Perfil de convidado</h3><p>Você está navegando como convidado. Não é necessário criar uma conta para explorar o SunDash.</p><div class="list-item" style="margin-top:16px"><span class="tag">CONVIDADO</span><p>Seu perfil completo e sincronização de dados poderão ser adicionados em uma próxima atualização.</p></div></section>`;
@@ -224,7 +224,22 @@
       launch.disabled=true;launch.textContent="Abrindo Among Us…";
       try{
         if(window.SunDashNative && typeof window.SunDashNative.openAmongUs==="function"){
-          const result=window.SunDashNative.openAmongUs();
+          if(!state.modsLoaded){
+            if(status)status.textContent="O catálogo de mods ainda está carregando ou não foi atualizado. Tente novamente quando a lista aparecer.";
+            notify("Aguarde o catálogo de mods carregar antes de abrir o jogo.");
+            launch.disabled=false;launch.textContent="▶ Abrir Among Us";
+            return;
+          }
+          const selectedMods=state.mods.filter(m=>isModActive(m.id));
+          const invalidMod=selectedMods.find(m=>!String(m.fileName||"").toLowerCase().endsWith(".dll"));
+          if(invalidMod){
+            if(status)status.textContent="O mod \"" + invalidMod.name + "\" não é uma DLL direta. ZIP/7Z/JSON ainda não são instalados pelo loader.";
+            notify("Este arquivo ainda não pode ser carregado pelo SunDash.");
+            launch.disabled=false;launch.textContent="▶ Abrir Among Us";
+            return;
+          }
+          const payload=JSON.stringify(selectedMods.map(m=>({id:m.id,fileName:m.fileName,name:m.name,version:m.version,kind:m.kind})));
+          const result=window.SunDashNative.openAmongUs(payload);
           if (result === "loader_opened") {
             if (status) status.textContent = "FusionCore foi iniciado. Isso confirma a abertura do bootstrap, mas ainda não garante que o Among Us terminou de carregar.";
             notify("Iniciando Among Us pelo FusionCore…");

@@ -16,9 +16,10 @@ The public EriMods repository README says it contains published releases, the do
 
 - The Android app is a WebView wrapper around https://sundash.vercel.app/.
 - Its JavaScript bridge exposes `openAmongUs()`, which launches package `com.innersloth.spacemafia`.
-- The web app stores selected mod IDs in localStorage and shows them in the Play tab.
-- No native mod runtime, IL2CPP hook, CoreCLR bootstrap, plugin directory, or plugin activation path is currently integrated.
-- Therefore, pressing “Ativar” currently selects a mod in the UI; it does not load that mod into Among Us.
+- The web app stores selected mod IDs in localStorage and sends the selected catalog records to the Android bridge when the player taps Open Among Us.
+- The Android launcher downloads selected `.dll` files through `/api/mod-download` and places them in the installed game's FusionCore `BepInEx/plugins` directory before the bootstrap starts.
+- The native installer currently accepts direct `.dll` files only. ZIP/7Z/JSON packages are not unpacked as plugins.
+- FusionCore's IL2CPP BepInEx chainloader is responsible for discovering and loading plugins from `BepInEx/plugins` after Unity/IL2CPP initializes.
 
 ## Open-source Android runtime candidate
 
@@ -68,3 +69,13 @@ The reported Unity version (2022.3.62f3) is a target to verify, not proof that e
 ### SunDash implementation direction
 
 Prefer integrating the documented open-source FusionCore/BepInEx Android stack as a separate native Android module, retaining SunDash's existing catalog, Host-only publishing rules, and mod activation UI. Do not mix the existing WebView bridge with injection logic: the native launcher must own the game launch/bootstrap lifecycle and expose a narrow, validated bridge for selecting installed Android-compatible plugins. Track upstream licenses and notices, pin source commits, verify downloaded/build artifacts by hash, and keep Windows-only DLLs out of Android profiles.
+
+
+## Current native plugin staging (SunDash 1.2.2)
+
+- The Android button passes selected mod IDs and filenames to `FusionLaunchActivity`.
+- `SunDashModInstaller` downloads each selected direct DLL from the private Blob-backed API over HTTPS, validates a PE/.NET header, and stages the DLLs under the app-scoped `FusionCore/<game-package>/BepInEx/plugins` directory.
+- The installer tracks only files it previously managed, so it does not delete unrelated files in the BepInEx plugins directory.
+- A selected non-DLL file is rejected with an explicit error; it is not silently treated as a loaded mod.
+- The site’s account link receiver returns to the SunDash screen after recording receipt; the app does not automatically navigate back to the same Innersloth URL after the share intent.
+- These code paths have been built, but real plugin execution still requires an on-device test with a DLL built for Android/ARM64, the game's IL2CPP runtime, and the installed Among Us version. A successful download or game launch is not proof that a plugin loaded.
