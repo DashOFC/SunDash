@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
+  const state = { area: "guest", tab: "Início", updateRequired: null, updateOverlayOpen: false, suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
   const guestTabs = ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
   const icons = {"Início":"⌂","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦","Diagnósticos":"⌕"};
@@ -27,7 +27,72 @@
     return 0;
   }
 
+  function showUpdateRequired() {
+    if (!state.updateRequired || document.getElementById("required-update-overlay")) return;
+    state.updateOverlayOpen = true;
+    const update = state.updateRequired;
+    const launcher = update.kind === "launcher";
+    const heading = launcher ? "Atualize o SunDash" : "Atualize o Among Us";
+    let detail = launcher
+      ? "Esta versão do SunDash (" + escapeHtml(update.installed || "desconhecida") + ") está desatualizada. Instale a versão " + escapeHtml(update.required || "mais recente") + " para liberar o jogo."
+      : update.kind === "unsupported"
+        ? "O Among Us está na versão " + escapeHtml(update.installed || "mais recente") + ", mas o SunDash ainda não oferece suporte. Aguarde uma versão compatível do launcher."
+        : "O Among Us está na versão " + escapeHtml(update.installed || "desconhecida") + ". Atualize para " + escapeHtml(update.required || "a versão mais recente") + " para continuar.";
+    const overlay = document.createElement("div");
+    overlay.id = "required-update-overlay";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:20px;background:rgba(3,7,17,.94);backdrop-filter:blur(14px)";
+    overlay.innerHTML = \`<section role="dialog" aria-modal="true" aria-labelledby="required-update-title" style="position:relative;width:min(100%,440px);box-sizing:border-box;padding:30px 24px;border:1px solid rgba(93,213,239,.38);border-radius:22px;background:linear-gradient(155deg,#142b45,#0b1425);color:#edf7ff;text-align:center;box-shadow:0 24px 90px #000b">
+      <button id="required-update-explore" type="button" aria-label="Fechar e explorar mods" title="Fechar e explorar mods" style="position:absolute;right:13px;top:12px;width:36px;height:36px;border:1px solid #52718b;border-radius:50%;background:#14283d;color:#eafaff;font-size:24px;line-height:1;cursor:pointer">×</button>
+      <div style="width:66px;height:66px;margin:4px auto 18px;display:grid;place-items:center;border-radius:20px;background:rgba(87,218,240,.13);color:#64e3f5;font-size:34px">↻</div>
+      <p style="margin:0 0 8px;color:#69deef;font-size:10px;font-weight:900;letter-spacing:2px">ATUALIZAÇÃO OBRIGATÓRIA</p>
+      <h2 id="required-update-title" style="margin:0 0 12px;font-size:25px">\${heading}</h2>
+      <p style="margin:0;color:#c1d2e5;font-size:14px;line-height:1.65">\${detail}</p>
+      <p style="margin:14px 0 20px;color:#8fa9c2;font-size:12px;line-height:1.55">A opção de jogar fica bloqueada até a atualização. Você pode fechar esta tela somente para explorar a biblioteca de mods.</p>
+      <button id="required-update-action" type="button" style="width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(110deg,#55dced,#49a9ed);color:#061421;font-weight:900;font-size:14px;cursor:pointer">\${launcher ? "Baixar atualização do SunDash" : update.kind === "unsupported" ? "Entendi" : "Atualizar Among Us"}</button>
+      <small style="display:block;margin-top:12px;color:#8198b1">O jogo só será liberado depois que a versão correta for detectada.</small>
+    </section>\`;
+    document.body.appendChild(overlay);
+    overlay.querySelector("#required-update-explore").addEventListener("click", () => {
+      overlay.remove();
+      state.updateOverlayOpen = false;
+      state.tab = "Mods";
+      render();
+      notify("Você pode explorar os mods, mas o jogo continua bloqueado até atualizar.");
+    });
+    overlay.querySelector("#required-update-action").addEventListener("click", () => {
+      if (launcher && update.url) window.open(update.url, "_blank", "noopener");
+      else if (update.kind === "game") window.open("https://play.google.com/store/apps/details?id=com.innersloth.spacemafia", "_blank", "noopener");
+    });
+  }
+
+  async function checkRequiredUpdates() {
+    const bridge = window.SunDashNative;
+    if (!bridge || typeof bridge.getInstalledAmongUsVersion !== "function" || typeof bridge.getSunDashVersion !== "function") return;
+    try {
+      const response = await fetch("/version.json?check=" + Date.now(), {cache:"no-store"});
+      if (!response.ok) return;
+      const versions = await response.json();
+      const installedGame = bridge.getInstalledAmongUsVersion();
+      const installedLauncher = bridge.getSunDashVersion();
+      const cmpGame = compareVersions(installedGame, versions.amongUsLatestVersion);
+      const cmpLauncher = compareVersions(installedLauncher, versions.version);
+      const cmpSupported = compareVersions(installedGame, versions.amongUsSupportedVersion);
+      const cmpSupportedLatest = compareVersions(versions.amongUsSupportedVersion, versions.amongUsLatestVersion);
+      if (cmpLauncher !== null && cmpLauncher < 0) {
+        state.updateRequired = {kind:"launcher",installed:installedLauncher,required:versions.version,url:versions.apkUrl};
+      } else if (cmpGame !== null && cmpGame < 0) {
+        state.updateRequired = {kind:"game",installed:installedGame,required:versions.amongUsLatestVersion};
+      } else if (cmpGame !== null && cmpSupported !== null && cmpSupportedLatest !== null && (cmpGame > 0 || cmpSupported > 0 || cmpSupportedLatest < 0)) {
+        state.updateRequired = {kind:"unsupported",installed:installedGame,required:versions.amongUsSupportedVersion};
+      }
+      if (state.updateRequired) showUpdateRequired();
+    } catch (_) {
+      // Sem conexão, não bloqueia a navegação; a checagem é repetida ao tentar jogar.
+    }
+  }
+
   async function launchSelectedGame() {
+    if (state.updateRequired) { showUpdateRequired(); notify("Atualize o SunDash ou o Among Us antes de jogar."); return; }
     const bridge = window.SunDashNative;
     if (!bridge || typeof bridge.openAmongUs !== "function") { notify("Para abrir o Among Us, use o APK SunDash no Android."); return; }
     if (!state.modsLoaded) { notify("O catálogo ainda está carregando. Aguarde e toque em Abrir Among Us novamente."); loadMods(); return; }
@@ -134,7 +199,7 @@
   function setTab(tab) { state.tab = tab; render(); }
   function renderNav() {
     navigation.innerHTML = tabs().map(tab => `<button class="nav-button ${state.tab === tab ? "active" : ""}" data-tab="${tab}"><span class="nav-icon">${icons[tab] || "•"}</span>${tab}</button>`).join("");
-    navigation.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
+    navigation.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.tab === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.tab); }));
   }
   function home() {
     return `<section class="hero"><p class="eyebrow">SUA COMUNIDADE, SEU ESPAÇO</p><h2>Bem-vindo ao <span class="cyan">SunDash</span> ☀</h2><p>Um espaço para descobrir novidades, acompanhar mods e compartilhar ideias com a comunidade. O projeto está começando — fique por perto!</p><div class="hero-actions"><button class="button-primary" data-go="Mods">Explorar mods <span aria-hidden="true">→</span></button><button class="button-secondary" data-go="Sugestões">Enviar sugestão</button><a class="button-secondary site-download-cta" href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk" style="text-decoration:none">⬇ Baixar APK</a></div></section>
@@ -347,7 +412,7 @@
     renderNav(); title.textContent = state.tab; kicker.textContent = state.area === "guest" ? "BEM-VINDO AO SUNDASH" : "GERENCIAMENTO DA COMUNIDADE";
     const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics};
     content.innerHTML = (views[state.tab] || home)();
-    content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.go)));
+    content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.go === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.go); }));
     const connectAccount = $("#settings-connect-account");
     if (connectAccount) connectAccount.addEventListener("click", () => {
       if (window.SunDashNative && typeof window.SunDashNative.openInnerslothAccounts === "function") window.SunDashNative.openInnerslothAccounts();
@@ -454,6 +519,7 @@
     if(toggle){toggleMod(toggle.getAttribute("data-mod-toggle"));return;}
     const launch=event.target.closest("#launch-among-us");
     if(launch){
+      if (state.updateRequired) { showUpdateRequired(); notify("Atualize o SunDash ou o Among Us antes de jogar."); return; }
       const status=document.querySelector("#launch-status");
       launch.disabled=true;launch.textContent="Abrindo Among Us…";
       try{
@@ -589,6 +655,7 @@
     else { const field=document.querySelector("#account-return-url"); if(field){field.value=pendingSharedUrl; pendingSharedUrl=""; document.querySelector("#account-submit-url").click();} }
   };
   applyTheme(localStorage.getItem("sundash-theme") || "dark");
-  if (!accountAcknowledged) showAccountGate(); else render();
+  render();
+  checkRequiredUpdates();
   loadMods();
 })();
