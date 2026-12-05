@@ -216,6 +216,26 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String openGooglePlayGames() {
+            try {
+                Intent launch = getPackageManager().getLaunchIntentForPackage("com.google.android.play.games");
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(launch);
+                    return "opened";
+                }
+                Intent store = new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.play.games"));
+                startActivity(store);
+                return "store_opened";
+            } catch (Exception ignored) { return "unavailable"; }
+        }
+
+        @JavascriptInterface
+        public void openInnerslothAccounts() {
+            runOnUiThread(() -> { if (web != null) web.loadUrl("https://accounts.innersloth.com/"); });
+        }
+
+        @JavascriptInterface
         public String openAmongUs(String selectedModsJson) {
             return startAmongUsWithMods(selectedModsJson);
         }
