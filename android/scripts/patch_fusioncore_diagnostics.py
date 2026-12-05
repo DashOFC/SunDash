@@ -80,5 +80,68 @@ if old_fail not in source:
     raise SystemExit("Could not find failAndFinish implementation")
 source = source.replace(old_fail, new_fail, 1)
 
+# Use app-scoped external storage instead of /sdcard/FusionCore. This works without
+# MANAGE_EXTERNAL_STORAGE and keeps the game/runtime inside the SunDash process sandbox.
+source = source.replace(
+    "        super.onCreate(savedInstanceState);\n        setContentView(R.layout.activity_bootstrap);",
+    "        super.onCreate(savedInstanceState);\n        Utilities.init(this);\n        setContentView(R.layout.activity_bootstrap);",
+    1
+)
+if "Utilities.init(this);" not in source:
+    raise SystemExit("Could not initialize FusionCore app-scoped storage")
 source_path.write_text(source, encoding="utf-8")
-print("FusionCore bootstrap diagnostics patch applied")
+
+utilities_path = Path("android/app/src/fusioncore/java/dev/allofus/fusioncore/tools/Utilities.java")
+utilities = utilities_path.read_text(encoding="utf-8")
+old_storage = """    private static final String TAG = "FusionCore";
+
+    public static File getExternalFusionCoreDirectory(@Nullable String targetPackage, @Nullable String Folder) {
+        File fusionStorage = new File(Environment.getExternalStorageDirectory(), "FusionCore");
+        if (targetPackage != null) {
+            fusionStorage = new File(fusionStorage, targetPackage);
+        }
+        if(Folder != null){
+            fusionStorage = new File(fusionStorage, Folder);
+        }
+        if (!fusionStorage.exists()) {
+            fusionStorage.mkdirs();
+        }
+        return fusionStorage;
+    }"""
+new_storage = """    private static final String TAG = "FusionCore";
+    private static volatile File baseDir;
+
+    public static void init(Context context) {
+        if (baseDir != null) return;
+        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        File dir = app.getExternalFilesDir(null);
+        if (dir == null) {
+            Log.w(TAG, "External files dir unavailable, using internal files dir");
+            dir = app.getFilesDir();
+        }
+        baseDir = dir;
+        Log.i(TAG, "FusionCore storage directory: " + dir.getAbsolutePath());
+    }
+
+    public static File getExternalFusionCoreDirectory(@Nullable String targetPackage, @Nullable String Folder) {
+        File root = baseDir;
+        if (root == null) {
+            throw new IllegalStateException("Utilities.init(Context) was not called before using FusionCore storage");
+        }
+        File fusionStorage = root;
+        if (targetPackage != null) {
+            fusionStorage = new File(fusionStorage, targetPackage);
+        }
+        if (Folder != null) {
+            fusionStorage = new File(fusionStorage, Folder);
+        }
+        if (!fusionStorage.exists() && !fusionStorage.mkdirs()) {
+            throw new IllegalStateException("Could not create FusionCore directory: " + fusionStorage.getAbsolutePath());
+        }
+        return fusionStorage;
+    }"""
+if old_storage not in utilities:
+    raise SystemExit("Could not locate upstream FusionCore external storage implementation")
+utilities=utilities.replace(old_storage,new_storage,1)
+utilities_path.write_text(utilities,encoding="utf-8")
+print("FusionCore bootstrap diagnostics and app-scoped storage patch applied")
