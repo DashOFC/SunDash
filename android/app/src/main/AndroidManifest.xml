@@ -10,8 +10,8 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/sundash_icon"
-        android:roundIcon="@drawable/sundash_icon"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:label="SunDash"
         android:usesCleartextTraffic="false"
         android:extractNativeLibs="true"
