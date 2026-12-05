@@ -33,11 +33,26 @@ document.addEventListener("submit", async (event) => {
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({pathname:result.pathname,name,detail,version,kind,fileName:file.name})
     });
-    const registeredData = await registered.json();
+    const registeredText = await registered.text();
+    let registeredData;
+    try {
+      registeredData = JSON.parse(registeredText);
+    } catch (_) {
+      const detail = registered.status >= 500
+        ? "O servidor SunDash falhou ao registrar o mod (HTTP " + registered.status + ")."
+        : "O servidor retornou uma resposta inválida ao registrar o mod (HTTP " + registered.status + ").";
+      throw new Error(detail + " O arquivo pode ter sido enviado, mas não entrou no catálogo.");
+    }
     if (!registered.ok) throw new Error(registeredData.error || "O arquivo subiu, mas não foi possível registrá-lo no catálogo.");
     const verify = await fetch("/api/mods",{cache:"no-store"});
     if (!verify.ok) throw new Error("Arquivo enviado, mas não foi possível atualizar o catálogo.");
-    const data = await verify.json();
+    const verifyText = await verify.text();
+    let data;
+    try {
+      data = JSON.parse(verifyText);
+    } catch (_) {
+      throw new Error("O mod foi registrado, mas o catálogo retornou uma resposta inválida. Atualize a página e confira a aba Mods.");
+    }
     if (!Array.isArray(data.mods) || !data.mods.some(m=>m.id===registeredData.mod.id)) {
       throw new Error("O arquivo foi enviado. Aguarde alguns segundos e atualize a página para aparecer no catálogo.");
     }
