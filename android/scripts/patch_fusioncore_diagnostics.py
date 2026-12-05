@@ -38,11 +38,14 @@ new_config_ready = """        String selectedModsJson = getIntent().getStringExt
                     this,
                     selectedModsJson,
                     config.bepInExDirectory,
+                    config.dotnetDirectory,
                     message -> Log.i(TAG, message)
             );
-            Log.i(TAG, "Prepared " + installedMods + " selected mod(s) in "
+            Log.i(TAG, "Prepared and verified " + installedMods + " selected mod(s) in "
                     + new File(config.bepInExDirectory, "plugins").getAbsolutePath());
-            SunDashDiagnostics.mark(this, "fusion_mods_ready", "Prepared " + installedMods + " DLL(s)");
+            SunDashDiagnostics.mark(this, "fusion_plugins_ready",
+                    "Verified " + installedMods + " plugin DLL(s) at "
+                            + new File(config.bepInExDirectory, "plugins").getAbsolutePath());
         } catch (Throwable t) {
             failAndFinish("Failed while installing selected SunDash mods.", t);
             return;
@@ -57,6 +60,27 @@ source = source.replace(old_config_ready, new_config_ready, 1)
 if old_init not in source:
     raise SystemExit("Could not find Fusion initialization block")
 source = source.replace(old_init, new_init, 1)
+
+old_game_intent = """        final int targetOrientation = resolveTargetOrientation(launcherComponent);"""
+new_game_intent = """        final Intent gameLaunchIntent = new Intent(launchIntent);
+        gameLaunchIntent.setComponent(launcherComponent);
+        Log.i(TAG, "Preserving original game launch intent: action=" + gameLaunchIntent.getAction()
+                + ", component=" + launcherComponent.flattenToShortString()
+                + ", categories=" + gameLaunchIntent.getCategories());
+        SunDashDiagnostics.mark(this, "fusion_original_game_intent",
+                "Preserved " + gameLaunchIntent.getAction() + " intent for " + launcherComponent.flattenToShortString());
+
+        final int targetOrientation = resolveTargetOrientation(launcherComponent);"""
+if old_game_intent not in source:
+    raise SystemExit("Could not find game launch intent setup point")
+source = source.replace(old_game_intent, new_game_intent, 1)
+
+old_game_activity_intent = """                    var intent = new Intent(this, launcherClass);"""
+new_game_activity_intent = """                    // Keep the original Android launcher action, categories, flags and extras.
+                    var intent = new Intent(gameLaunchIntent);"""
+if old_game_activity_intent not in source:
+    raise SystemExit("Could not find target activity intent creation")
+source = source.replace(old_game_activity_intent, new_game_activity_intent, 1)
 
 old_launch = """                    startActivity(intentWrapped);
                     finish();"""
