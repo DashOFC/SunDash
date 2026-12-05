@@ -21,7 +21,8 @@ module.exports=async(req,res)=>{
   const body=req.body||{};
   const pathname=String(body.pathname||"");
   if(!pathname.startsWith("mods/files/") || pathname.includes("..")) return res.status(400).json({error:"Caminho do arquivo inválido."});
-  const fileName=String(body.fileName||pathname.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120);\n  if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\\.dll$/i.test(fileName) || fileName.includes("..")) return res.status(400).json({error:"Publique somente uma DLL de plugin com nome de arquivo válido."});\n  const name=String(body.name||"").trim().slice(0,70);
+  const fileName=String(body.fileName||pathname.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120);
+  if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.dll$/i.test(fileName) || fileName.includes("..")) return res.status(400).json({error:"Publique somente uma DLL de plugin com nome de arquivo válido."});
   const detail=String(body.detail||"").trim().slice(0,400);
   if(name.length<2 || detail.length<3) return res.status(400).json({error:"Informe nome e descrição do mod."});
   try{
