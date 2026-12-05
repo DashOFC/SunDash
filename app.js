@@ -16,6 +16,19 @@
   if (localStorage.getItem("sundash-account-deferred") === "1") localStorage.removeItem("sundash-account-deferred");
   let adminAuthenticated = false;
   let pendingSharedUrl = "";
+  function launchSelectedGame() {
+    if (!window.SunDashNative || typeof window.SunDashNative.openAmongUs !== "function") { notify("Para abrir o Among Us, use o APK SunDash no Android."); return; }
+    if (!state.modsLoaded) { notify("O catálogo ainda está carregando. Aguarde e toque em Abrir Among Us novamente."); loadMods(); return; }
+    const selectedMods = state.mods.filter(m => isModActive(m.id));
+    const invalidMod = selectedMods.find(m => !String(m.fileName || "").toLowerCase().endsWith(".dll"));
+    if (invalidMod) { notify('O mod "' + invalidMod.name + '" não é uma DLL aceita pelo loader atual.'); return; }
+    const payload = JSON.stringify(selectedMods.map(m => ({id:m.id,fileName:m.fileName,name:m.name,version:m.version,kind:m.kind})));
+    const result = window.SunDashNative.openAmongUs(payload);
+    if (result === "loader_opened") notify("Abrindo Among Us pelo FusionCore. Confira o indicador da conta no menu do jogo.");
+    else if (result === "not_installed") notify("Among Us não está instalado neste dispositivo.");
+    else notify("Não foi possível iniciar o Among Us pelo FusionCore.");
+  }
+
   function showAccountGate() {
     if (document.getElementById("account-gate")) return;
     const gate = document.createElement("div");
@@ -27,57 +40,33 @@
       <h1 style="font-size:26px;margin:10px 0">Conectar conta Among Us</h1>
       <div class="account-screenshots" aria-label="Passo a passo visual"><figure><img src="/assets/account-management.webp" alt="1. Escolha sua plataforma no Account Management"><figcaption>1 · Escolha a plataforma</figcaption></figure><figure><img src="/assets/google-account.webp" alt="2. Escolha sua conta Google"><figcaption>2 · Escolha sua conta</figcaption></figure></div>
       <div class="account-steps">
-        <div class="account-step"><span>1</span><p>Escolha a sua plataforma</p></div>
-        <div class="account-step"><span>2</span><p>Escolha sua conta</p></div>
-        <div class="account-step"><span>3</span><p>Na página aberta dentro do SunDash, toque em “Compartilhar link” na barra superior</p></div>
-        <div class="account-step"><span>4</span><p>Escolha SunDash no menu de compartilhamento. O link será recebido e você voltará para a tela principal do app.</p></div>
+        <div class="account-step"><span>1</span><p>Feche o Among Us antes de vincular as contas.</p></div>
+        <div class="account-step"><span>2</span><p>Entre no Account Management usando a conta Google Play ativa neste celular.</p></div>
+        <div class="account-step"><span>3</span><p>Escolha “Link Google Play” e confirme a união das contas no site oficial.</p></div>
+        <div class="account-step"><span>4</span><p>Volte ao SunDash. Ao confirmar, o launcher abre o Among Us pelo FusionCore.</p></div>
       </div>
-      <a href="https://accounts.innersloth.com/account-management" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
-      <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">URL recebido pelo compartilhamento (ou cole manualmente)</label>
-      <textarea id="account-return-url" rows="3" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
-      <button id="account-submit-url" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#55d9ed;color:#06121f;font-weight:800;cursor:pointer">Confirmar link recebido</button>
-      <button id="account-skip" type="button" class="account-skip-button">Não quero logar ainda</button>
-      <p id="account-link-status" role="status" style="min-height:18px;font-size:11px;color:#9fb2ca;line-height:1.5;margin:12px 0 0">O URL pode conter um token temporário. Não o envie a outras pessoas.</p>
-      <p style="font-size:10px;color:#8193ad;line-height:1.5;margin:12px 0 0">Privacidade: o SunDash verifica apenas o domínio e os parâmetros no seu navegador. Não envia nem armazena o token e não consegue confirmar a conta com a Innersloth; esta etapa não é autenticação oficial.</p>
+      <a href="https://accounts.innersloth.com/account-management?store=google" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
+      <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">URL de retorno compartilhada (opcional)</label>
+      <textarea id="account-return-url" rows="2" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
+      <button id="account-submit-url" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#55d9ed;color:#06121f;font-weight:800;cursor:pointer">Confirmar retorno e abrir Among Us</button>
+      <button id="account-launch-game" type="button" style="width:100%;margin-top:8px;padding:12px;border:1px solid #55d9ed;border-radius:9px;background:transparent;color:#eafaff;font-weight:800;cursor:pointer">Já terminei a vinculação · Abrir Among Us</button>
+      <button id="account-skip" type="button" class="account-skip-button">Continuar sem conectar</button>
+      <p id="account-link-status" role="status" style="min-height:18px;font-size:11px;color:#9fb2ca;line-height:1.5;margin:12px 0 0">O SunDash não recebe nem armazena sua senha. A conta usada no jogo é a conta da plataforma ativa no Android; confira o indicador de login dentro do Among Us.</p>
+      <p style="font-size:10px;color:#8193ad;line-height:1.5;margin:12px 0 0">A vinculação é concluída exclusivamente pela Innersloth. O SunDash abre o jogo depois que você retorna; ele não autentica nem força uma conta dentro do Among Us.</p>
     </section>`;
     document.body.appendChild(gate);
     const status = gate.querySelector("#account-link-status");
-    if (pendingSharedUrl) { const shared = pendingSharedUrl; pendingSharedUrl = ""; setTimeout(() => { const field = gate.querySelector("#account-return-url"); if (!field || !gate.isConnected) return; field.value = shared; gate.querySelector("#account-submit-url").click(); }, 0); }
-    gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged = true; sessionStorage.setItem("sundash-account-deferred", "1"); gate.remove(); render(); notify("A conexão foi adiada nesta sessão. Ela será oferecida novamente quando você abrir o SunDash."); });
+    if (pendingSharedUrl) { const shared=pendingSharedUrl; pendingSharedUrl=""; gate.querySelector("#account-return-url").value=shared; setTimeout(() => gate.querySelector("#account-submit-url").click(), 0); }
+    gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged=true; sessionStorage.setItem("sundash-account-deferred","1"); gate.remove(); render(); });
+    gate.querySelector("#account-launch-game").addEventListener("click", () => { accountAcknowledged=true; localStorage.setItem("sundash-account-link-ack-v2","1"); localStorage.setItem("sundash-account-link-received-at",new Date().toISOString()); gate.remove(); render(); launchSelectedGame(); });
     gate.querySelector("#account-submit-url").addEventListener("click", () => {
-      const field = gate.querySelector("#account-return-url");
-      let parsed;
-      try {
-        parsed = new URL(field.value.trim());
-      } catch (_) {
-        status.textContent = "Cole o endereço completo copiado da barra do Account Management.";
-        return;
-      }
-      const validHost = parsed.protocol === "https:" &&
-        parsed.hostname.toLowerCase() === "accounts.innersloth.com" &&
-        (parsed.pathname === "/account-management" || parsed.pathname.startsWith("/account-management/"));
-      const token = parsed.searchParams.get("token");
-      const store = parsed.searchParams.get("store");
-      if (!validHost || !token || !store) {
-        status.textContent = "Link inválido. Use o endereço completo de accounts.innersloth.com com os parâmetros store e token.";
-        return;
-      }
-
-      // Guarda apenas o estado da etapa e a plataforma. O token permanece somente na URL
-      // enviada diretamente ao domínio oficial da Innersloth.
-      accountAcknowledged = true;
-      localStorage.setItem("sundash-account-link-ack-v2", "1");
-      localStorage.setItem("sundash-account-link-store", store);
-      localStorage.setItem("sundash-account-link-received-at", new Date().toISOString());
-      localStorage.removeItem("sundash-account-deferred");
-
-      status.textContent = "Link recebido. Voltando para o SunDash…";
-      field.value = "";
-      setTimeout(() => {
-        gate.remove();
-        render();
-        notify("Link recebido. Você já voltou para o SunDash; a confirmação da conta continua sendo feita pela Innersloth.");
-      }, 250);
+      const field=gate.querySelector("#account-return-url"); let parsed;
+      try { parsed=new URL(field.value.trim()); } catch (_) { status.textContent="Cole o endereço completo compartilhado pelo Account Management."; return; }
+      const validHost=parsed.protocol==="https:" && parsed.hostname.toLowerCase()==="accounts.innersloth.com" && (parsed.pathname==="/account-management" || parsed.pathname.startsWith("/account-management/"));
+      const token=parsed.searchParams.get("token"), store=parsed.searchParams.get("store");
+      if(!validHost || !token || !store) { status.textContent="Link inválido. Use o endereço completo de accounts.innersloth.com com store e token."; return; }
+      accountAcknowledged=true; localStorage.setItem("sundash-account-link-ack-v2","1"); localStorage.setItem("sundash-account-link-store",store); localStorage.setItem("sundash-account-link-received-at",new Date().toISOString()); localStorage.removeItem("sundash-account-deferred");
+      status.textContent="Retorno recebido. Abrindo Among Us…"; field.value=""; setTimeout(() => { gate.remove(); render(); launchSelectedGame(); },250);
     });
   }
   let toastTimer;
@@ -94,7 +83,7 @@
   function home() {
     return `<section class="hero"><p class="eyebrow">SUA COMUNIDADE, SEU ESPAÇO</p><h2>Bem-vindo ao <span class="cyan">SunDash</span> ☀</h2><p>Um espaço para descobrir novidades, acompanhar mods e compartilhar ideias com a comunidade. O projeto está começando — fique por perto!</p><div class="hero-actions"><button class="button-primary" data-go="Mods">Explorar mods <span aria-hidden="true">→</span></button><button class="button-secondary" data-go="Sugestões">Enviar sugestão</button><a class="button-secondary" href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk" style="text-decoration:none">⬇ Baixar APK</a></div></section>
     <div class="section-heading"><div><h2>Seu painel</h2><p>Um resumo rápido da comunidade SunDash.</p></div></div>
-    <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong>1.2.3</strong><span>Versão do SunDash</span></article></div>
+    <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong>1.2.4</strong><span>Versão do SunDash</span></article></div>
     <section class="panel"><h3>Novidades</h3><p>Estamos preparando o espaço para receber os primeiros mods e ideias da comunidade. Use a aba <b>Mods</b> para acompanhar as publicações e <b>Sugestões</b> para mandar sua ideia.</p></section>`;
   }
   function isModActive(id) { return state.activeMods.includes(id); }
@@ -132,9 +121,9 @@
   function settings() {
     const linkReceived = localStorage.getItem("sundash-account-link-ack-v2") === "1" && !!localStorage.getItem("sundash-account-link-store");
     const platform = localStorage.getItem("sundash-account-link-store") || "";
-    const statusLabel = linkReceived ? `LINK RECEBIDO · ${escapeHtml(platform.toUpperCase())} · NÃO VERIFICADO` : "NÃO CONECTADA";
-    const statusHelp = linkReceived ? "O link foi recebido e encaminhado ao painel oficial. Confira lá quais plataformas estão vinculadas; o SunDash não lê nem confirma o estado da conta." : "Nenhum link de retorno foi recebido ainda. Inicie a conexão para continuar.";
-    return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Gerencie sua identificação no SunDash. Você pode continuar usando o aplicativo como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Abra o Account Management e entre pela plataforma do jogo. Ao compartilhar o link com o SunDash, você volta para esta tela; a confirmação final da vinculação continua no painel oficial.</small><span class="tag" style="display:inline-flex;margin-top:9px">${statusLabel}</span><small>${statusHelp}</small></div><button class="button-primary" id="settings-connect-account">${linkReceived ? "Atualizar link" : "Iniciar conexão"}</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você pode explorar mods e sugestões sem vincular uma conta.</small></div><span class="tag">ATIVO</span></div><p class="form-note">A autenticação e a união de plataformas acontecem diretamente no painel oficial da Innersloth. O SunDash não armazena o token nem recebe a confirmação final da vinculação.</p></section>`;
+    const statusLabel = linkReceived ? `RETORNO RECEBIDO · ${escapeHtml(platform.toUpperCase())} · NÃO VERIFICADO` : "NÃO CONECTADA";
+    const statusHelp = linkReceived ? "O retorno foi recebido, mas isso não confirma o login. Abra o jogo e confira o indicador de conta no menu do Among Us." : "A vinculação é feita no site oficial; depois retorne e abra o jogo pelo SunDash.";
+    return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Gerencie sua identificação no SunDash. Você pode continuar usando o aplicativo como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Abra o Account Management e entre pela plataforma do jogo. Ao compartilhar o link com o SunDash, você volta para esta tela; a confirmação final da vinculação continua no painel oficial.</small><span class="tag" style="display:inline-flex;margin-top:9px">${statusLabel}</span><small>${statusHelp}</small></div><button class="button-primary" id="settings-connect-account">${linkReceived ? "Atualizar link" : "Iniciar conexão"}</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você pode explorar mods e sugestões sem vincular uma conta.</small></div><span class="tag">ATIVO</span></div><p class="form-note">A autenticação e a união de plataformas acontecem diretamente no painel oficial da Innersloth. O SunDash não armazena o token nem recebe a confirmação final da vinculação. O jogo usa a conta Google Play ativa no Android.</p></section>`;
   }
   function profile() {
     return `<section class="panel"><h3>Perfil de convidado</h3><p>Você está navegando como convidado. Não é necessário criar uma conta para explorar o SunDash.</p><div class="list-item" style="margin-top:16px"><span class="tag">CONVIDADO</span><p>Seu perfil completo e sincronização de dados poderão ser adicionados em uma próxima atualização.</p></div></section>`;
