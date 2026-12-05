@@ -203,9 +203,77 @@
   function publish() {
     return `<section class="panel"><h3>Publicar novo mod</h3><p>Publique somente plugins em DLL direta compatíveis com Android ARM64, IL2CPP e a versão do jogo. Somente o Host pode publicar.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: EHR — Mod de funções"></div><div class="field"><label for="mod-kind">Tipo de mod</label><select id="mod-kind" required><option value="Mod de funções (EHR)">Mod de funções (EHR)</option><option value="DLL / Plugin">DLL / Plugin</option><option value="Pacote de funções">Pacote de funções</option><option value="Configuração">Configuração</option></select></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva as funções e compatibilidade do mod..."></textarea></div><div class="field"><label for="mod-file">Arquivo do mod</label><input id="mod-file" type="file" accept=".dll,application/octet-stream,application/x-msdownload,application/vnd.microsoft.portable-executable" required><small>Formato aceito: DLL de plugin · Até 100 MB</small></div><button class="button-primary" type="submit">Escolher e publicar mod</button><span id="upload-status" class="form-note">O seletor abrirá os arquivos deste dispositivo. O envio será feito para o armazenamento do SunDash.</span><p class="form-note">A DLL será instalada em BepInEx/plugins antes de abrir o jogo. A cópia do arquivo não garante compatibilidade nem execução do plugin.</p></form></section>`;
   }
+  function openModEditor(id) {
+    if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode editar mods."); return; }
+    const mod = state.mods.find(item => item.id === id);
+    if (!mod) { notify("Esse mod não está mais no catálogo. Atualize a lista."); return; }
+    const overlay = document.createElement("div");
+    overlay.id = "mod-editor-overlay";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10002;display:grid;place-items:center;padding:18px;background:rgba(3,8,18,.82);backdrop-filter:blur(9px);overflow:auto";
+    const kinds = ["DLL / Plugin", "Mod de funções (EHR)", "Pacote de funções", "Configuração"];
+    const currentKind = String(mod.kind || "DLL / Plugin");
+    if (!kinds.includes(currentKind)) kinds.unshift(currentKind);
+    const kindOptions = kinds.map(value => '<option value="' + escapeHtml(value) + '">' + escapeHtml(value) + '</option>').join("");
+    overlay.innerHTML = '<section style="width:min(100%,560px);max-height:92vh;overflow:auto;padding:24px;border:1px solid #31516e;border-radius:18px;background:linear-gradient(145deg,#142b48,#0b1728);box-shadow:0 25px 80px #0009;color:#edf4ff">' +
+      '<p style="margin:0 0 7px;color:#66dff3;font-size:10px;font-weight:800;letter-spacing:2px">PAINEL DO HOST</p>' +
+      '<h2 style="margin:0 0 6px;font-size:24px">Editar publicação</h2><p style="margin:0 0 18px;color:#aabbd0;font-size:13px">Altere as informações que aparecem no catálogo.</p>' +
+      '<form id="mod-editor-form" class="form-grid">' +
+      '<div class="field"><label for="edit-mod-name">Nome do mod</label><input id="edit-mod-name" maxlength="70" required></div>' +
+      '<div class="field"><label for="edit-mod-kind">Tipo de mod</label><select id="edit-mod-kind" required>' + kindOptions + '</select></div>' +
+      '<div class="field"><label for="edit-mod-version">Versão</label><input id="edit-mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div>' +
+      '<div class="field"><label for="edit-mod-detail">Descrição</label><textarea id="edit-mod-detail" maxlength="400" required rows="4"></textarea></div>' +
+      '<div class="list-item" style="padding:11px"><small>Arquivo DLL atual</small><strong style="overflow-wrap:anywhere">' + escapeHtml(mod.fileName || "Arquivo não identificado") + '</strong><small>O arquivo não será substituído; esta edição altera nome, tipo, versão e descrição.</small></div>' +
+      '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px"><button class="button-secondary" id="cancel-mod-edit" type="button">Cancelar</button><button class="button-primary" id="save-mod-edit" type="submit">Salvar alterações</button></div>' +
+      '<p id="mod-edit-status" class="form-note" role="status" style="min-height:18px;margin:0"></p></form></section>';
+    document.body.appendChild(overlay);
+    const form = overlay.querySelector("#mod-editor-form");
+    overlay.querySelector("#edit-mod-name").value = mod.name || "";
+    overlay.querySelector("#edit-mod-kind").value = currentKind;
+    overlay.querySelector("#edit-mod-version").value = mod.version === "—" ? "" : (mod.version || "");
+    overlay.querySelector("#edit-mod-detail").value = mod.detail || "";
+    const close = () => overlay.remove();
+    overlay.querySelector("#cancel-mod-edit").addEventListener("click", close);
+    overlay.addEventListener("click", event => { if (event.target === overlay) close(); });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const name = overlay.querySelector("#edit-mod-name").value.trim();
+      const kind = overlay.querySelector("#edit-mod-kind").value;
+      const version = overlay.querySelector("#edit-mod-version").value.trim();
+      const detail = overlay.querySelector("#edit-mod-detail").value.trim();
+      const status = overlay.querySelector("#mod-edit-status");
+      const submit = overlay.querySelector("#save-mod-edit");
+      if (name.length < 2 || detail.length < 3) { status.textContent = "Confira o nome e a descrição antes de salvar."; return; }
+      submit.disabled = true;
+      submit.textContent = "Salvando…";
+      status.textContent = "Atualizando o catálogo…";
+      try {
+        const response = await fetch("/api/mod-edit", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, name, kind, version, detail })
+        });
+        const responseText = await response.text();
+        let data;
+        try { data = JSON.parse(responseText); }
+        catch (_) { throw new Error("O servidor respondeu com erro (HTTP " + response.status + ")."); }
+        if (!response.ok) throw new Error(data.error || "Não foi possível salvar as alterações.");
+        if (!data.mod || data.mod.id !== id) throw new Error("O servidor não confirmou a edição.");
+        state.mods = state.mods.map(item => item.id === id ? { ...item, ...data.mod } : item);
+        close();
+        render();
+        notify("Informações do mod atualizadas.");
+      } catch (error) {
+        submit.disabled = false;
+        submit.textContent = "Salvar alterações";
+        status.textContent = error.message || "Falha ao editar o mod.";
+      }
+    });
+    overlay.querySelector("#edit-mod-name").focus();
+  }
   function hostMods() {
-    if (!state.mods.length) return `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado</h3><p>Quando você publicar um mod, poderá removê-lo por aqui.</p><button class="button-primary" data-go="Publicar mod">＋ Publicar mod</button></div>`;
-    return `<div class="section-heading"><div><h2>Mods publicados</h2><p>Somente o Host pode remover publicações do catálogo.</p></div><button class="button-secondary" id="refresh-mods" type="button">Atualizar</button></div><div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Pacote do mod")}</small><button class="button-secondary mod-delete" type="button" data-delete-mod="${escapeHtml(m.id)}">Remover publicação</button></article>`).join("")}</div>`;
+    if (!state.mods.length) return `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado</h3><p>Quando você publicar um mod, poderá editar as informações ou remover a publicação.</p><button class="button-primary" data-go="Publicar mod">＋ Publicar mod</button></div>`;
+    return `<div class="section-heading"><div><h2>Mods publicados</h2><p>Edite nome, tipo, versão e descrição de cada publicação.</p></div><button class="button-secondary" id="refresh-mods" type="button">Atualizar</button></div><div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Pacote do mod")}</small><button class="button-primary mod-edit" type="button" data-edit-mod="${escapeHtml(m.id)}">Editar informações</button><button class="button-secondary mod-delete" type="button" data-delete-mod="${escapeHtml(m.id)}">Remover publicação</button></article>`).join("")}</div>`;
   }
   function hostSuggestions() {
     return publicSuggestionsList("Sugestões da comunidade", true);
@@ -352,6 +420,11 @@
     
   }
   document.addEventListener("click", async event => {
+    const editModButton = event.target.closest("[data-edit-mod]");
+    if (editModButton) {
+      openModEditor(editModButton.getAttribute("data-edit-mod"));
+      return;
+    }
     const deleteMod=event.target.closest("[data-delete-mod]");
     if(deleteMod){
       if(!adminAuthenticated || state.area!=="host"){notify("Apenas o Host pode remover mods.");return;}
