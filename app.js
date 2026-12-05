@@ -164,6 +164,11 @@
       if (!response.ok) throw new Error("Falha ao carregar mods");
       const data = await response.json();
       state.mods = Array.isArray(data.mods) ? data.mods : [];
+      const installableIds = new Set(state.mods
+        .filter(mod => /\.dll$/i.test(String(mod.fileName || "")))
+        .map(mod => mod.id));
+      state.activeMods = state.activeMods.filter(id => installableIds.has(id));
+      localStorage.setItem("sundash-active-mods", JSON.stringify(state.activeMods));
       state.modsLoaded = true;
       render();
     } catch(error) { state.modsLoaded = false; notify("Não foi possível carregar os mods publicados."); }
