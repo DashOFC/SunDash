@@ -1,0 +1,245 @@
+package com.dash.sundash;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Log;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.net.URLEncoder;
+import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.net.ssl.HttpsURLConnection;
+
+/**
+ * Copies only the Host-published DLLs selected in the SunDash site into FusionCore's
+ * BepInEx/plugins directory. ZIPs and other file types are deliberately rejected until
+ * their Android plugin layout and dependencies can be validated.
+ */
+public final class SunDashModInstaller {
+    private static final String TAG = "SunDashMods";
+    private static final String GAME_PACKAGE = "com.innersloth.spacemafia";
+    private static final String API = "https://sundash.vercel.app/api/mod-download?id=";
+    private static final String PREFS = "sundash-mod-installer";
+    private static final String PREF_MANAGED_FILES = "managed-files";
+    private static final long MAX_MOD_BYTES = 100L * 1024L * 1024L;
+
+    public interface ProgressListener {
+        void onStatus(String message);
+    }
+
+    private static final class ModFile {
+        final String id;
+        final String fileName;
+        final String name;
+
+        ModFile(String id, String fileName, String name) {
+            this.id = id;
+            this.fileName = fileName;
+            this.name = name;
+        }
+    }
+
+    private SunDashModInstaller() {}
+
+    public static int installSelectedMods(Context context, String payload, ProgressListener listener) throws Exception {
+        List<ModFile> selected = parseSelectedMods(payload);
+        File base = context.getExternalFilesDir(null);
+        if (base == null) base = context.getFilesDir();
+
+        File gameRoot = new File(base, GAME_PACKAGE);
+        File bepinexRoot = new File(gameRoot, "BepInEx");
+        File pluginRoot = new File(bepinexRoot, "plugins");
+        if (!pluginRoot.isDirectory() && !pluginRoot.mkdirs()) {
+            throw new IOException("Não foi possível criar a pasta de plugins do BepInEx.");
+        }
+
+        SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Set<String> oldManaged = new HashSet<>(preferences.getStringSet(PREF_MANAGED_FILES, new HashSet<>()));
+        Set<String> nextManaged = new HashSet<>();
+        for (ModFile mod : selected) nextManaged.add(mod.fileName);
+
+        // Never overwrite a plugin that was placed there outside SunDash.
+        for (ModFile mod : selected) {
+            File destination = new File(pluginRoot, mod.fileName);
+            if (destination.exists() && !oldManaged.contains(mod.fileName)) {
+                throw new IOException("Já existe um arquivo com o nome " + mod.fileName
+                        + " na pasta BepInEx/plugins. Renomeie o arquivo existente antes de continuar.");
+            }
+        }
+
+        File stage = new File(pluginRoot, ".sundash-stage-" + UUID.randomUUID());
+        if (!stage.mkdirs()) throw new IOException("Não foi possível preparar a instalação dos mods.");
+
+        boolean committed = false;
+        try {
+            int index = 0;
+            for (ModFile mod : selected) {
+                index++;
+                report(listener, "Baixando " + mod.name + " (" + index + "/" + selected.size() + ")…");
+                File downloaded = new File(stage, mod.fileName);
+                downloadMod(mod.id, downloaded);
+                validateManagedAssembly(downloaded);
+            }
+
+            // Remove only files that SunDash installed during a previous launch.
+            for (String oldName : oldManaged) {
+                if (!isSafeDllName(oldName) || nextManaged.contains(oldName)) continue;
+                File old = new File(pluginRoot, oldName);
+                if (old.isFile() && !old.delete()) {
+                    throw new IOException("Não foi possível atualizar o mod anterior: " + oldName);
+                }
+            }
+
+            for (ModFile mod : selected) {
+                File source = new File(stage, mod.fileName);
+                File destination = new File(pluginRoot, mod.fileName);
+                Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+
+            preferences.edit().putStringSet(PREF_MANAGED_FILES, new HashSet<>(nextManaged)).apply();
+            committed = true;
+            report(listener, selected.isEmpty()
+                    ? "Mods desativados removidos. Iniciando o jogo…"
+                    : "DLLs instaladas na pasta BepInEx/plugins.");
+            return selected.size();
+        } finally {
+            deleteRecursively(stage);
+            if (!committed) Log.w(TAG, "Plugin staging ended without committing the selected DLL set.");
+        }
+    }
+
+    private static List<ModFile> parseSelectedMods(String payload) throws Exception {
+        JSONArray array = new JSONArray(payload == null || payload.trim().isEmpty() ? "[]" : payload);
+        List<ModFile> result = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        Set<String> fileNames = new HashSet<>();
+
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject item = array.getJSONObject(i);
+            String id = item.optString("id", "").trim();
+            String fileName = item.optString("fileName", "").trim();
+            String name = item.optString("name", "Mod").trim();
+
+            if (!id.matches("(?i)^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")) {
+                throw new IOException("Um dos mods selecionados tem um identificador inválido. Atualize a aba Mods.");
+            }
+            if (!isSafeDllName(fileName)) {
+                throw new IOException("O arquivo "" + fileName + "" não é uma DLL direta. Por enquanto o SunDash instala plugins .dll; ZIP/7Z/JSON ainda não são carregados.");
+            }
+            if (!ids.add(id)) continue;
+            if (!fileNames.add(fileName)) {
+                throw new IOException("Dois mods selecionados usam o mesmo nome de arquivo: " + fileName);
+            }
+            result.add(new ModFile(id, fileName, name.isEmpty() ? "Mod" : name));
+        }
+        return result;
+    }
+
+    private static boolean isSafeDllName(String name) {
+        if (name == null || name.isEmpty() || name.length() > 120) return false;
+        if (!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*\\.dll")) return false;
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".dll") && !lower.equals(".dll") && !name.contains("..");
+    }
+
+    private static void downloadMod(String id, File destination) throws Exception {
+        String encoded = URLEncoder.encode(id, "UTF-8");
+        URL url = new URL(API + encoded);
+        HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
+        connection.setInstanceFollowRedirects(true);
+        connection.setConnectTimeout(20000);
+        connection.setReadTimeout(60000);
+        connection.setRequestMethod("GET");
+        connection.setRequestProperty("Accept", "application/octet-stream");
+        connection.setRequestProperty("Cache-Control", "no-cache");
+        try {
+            int code = connection.getResponseCode();
+            if (code != HttpsURLConnection.HTTP_OK) {
+                String message = "O servidor recusou o download do mod (HTTP " + code + ").";
+                try (InputStream error = connection.getErrorStream()) {
+                    if (error != null) {
+                        byte[] bytes = new byte[512];
+                        int count = error.read(bytes);
+                        if (count > 0) message += " " + new String(bytes, 0, count, StandardCharsets.UTF_8);
+                    }
+                }
+                throw new IOException(message);
+            }
+            long declaredLength = connection.getContentLengthLong();
+            if (declaredLength > MAX_MOD_BYTES) {
+                throw new IOException("O arquivo do mod ultrapassa 100 MB.");
+            }
+
+            long total = 0L;
+            byte[] buffer = new byte[32 * 1024];
+            try (InputStream in = new BufferedInputStream(connection.getInputStream());
+                 BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(destination, false))) {
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    total += count;
+                    if (total > MAX_MOD_BYTES) throw new IOException("O arquivo do mod ultrapassa 100 MB.");
+                    out.write(buffer, 0, count);
+                }
+            }
+            if (total == 0L) throw new IOException("O servidor retornou um arquivo vazio para o mod " + id + ".");
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static void validateManagedAssembly(File file) throws IOException {
+        try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
+            if (input.length() < 128) throw new IOException("A DLL selecionada é pequena demais ou está corrompida.");
+            byte[] mz = new byte[2];
+            input.readFully(mz);
+            if (mz[0] != 'M' || mz[1] != 'Z') {
+                throw new IOException("O arquivo baixado não parece ser uma DLL .NET/PE válida.");
+            }
+            input.seek(0x3c);
+            int peOffset = Integer.reverseBytes(input.readInt());
+            if (peOffset < 64 || peOffset > input.length() - 4) {
+                throw new IOException("A DLL não contém um cabeçalho PE válido.");
+            }
+            input.seek(peOffset);
+            byte[] signature = new byte[4];
+            input.readFully(signature);
+            if (signature[0] != 'P' || signature[1] != 'E' || signature[2] != 0 || signature[3] != 0) {
+                throw new IOException("A DLL não contém um cabeçalho PE válido.");
+            }
+        }
+    }
+
+    private static void report(ProgressListener listener, String message) {
+        if (listener != null) listener.onStatus(message);
+    }
+
+    private static void deleteRecursively(File file) {
+        if (file == null || !file.exists()) return;
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) deleteRecursively(child);
+        }
+        if (!file.delete()) Log.w(TAG, "Could not remove temporary mod file: " + file.getAbsolutePath());
+    }
+}

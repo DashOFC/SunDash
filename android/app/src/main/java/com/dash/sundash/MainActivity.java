@@ -17,9 +17,12 @@ import android.graphics.Color;
 
 public class MainActivity extends Activity {
     private static final String HOME = "https://sundash.vercel.app/";
+    private static final String HOME_HOST = "sundash.vercel.app";
+    private static final String ACCOUNT_HOST = "accounts.innersloth.com";
     private WebView web;
     private LinearLayout accountToolbar;
     private String pendingSharedUrl = "";
+    private int sharedDeliveryAttempts = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,7 +40,7 @@ public class MainActivity extends Activity {
         accountToolbar.setVisibility(View.GONE);
 
         Button backToSunDash = new Button(this);
-        backToSunDash.setText("← Voltar");
+        backToSunDash.setText("← Voltar ao SunDash");
         backToSunDash.setAllCaps(false);
         accountToolbar.addView(backToSunDash, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
@@ -58,8 +61,12 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String host = uri.getHost() == null ? "" : uri.getHost();
-                if (host.equals("sundash.vercel.app") || host.equals("accounts.innersloth.com")) return false;
-                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                if (host.equals(HOME_HOST) || host.equals(ACCOUNT_HOST)) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception ignored) {
+                    // Keep the user in SunDash if the device has no app for this URL.
+                }
                 return true;
             }
 
@@ -75,7 +82,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        backToSunDash.setOnClickListener(v -> web.loadUrl(HOME));
+        backToSunDash.setOnClickListener(v -> returnToSunDash());
         shareLink.setOnClickListener(v -> shareCurrentAccountUrl());
 
         root.addView(accountToolbar, new LinearLayout.LayoutParams(
@@ -89,12 +96,31 @@ public class MainActivity extends Activity {
     private void updateAccountToolbar(String url) {
         Uri uri = Uri.parse(url == null ? "" : url);
         String host = uri.getHost() == null ? "" : uri.getHost();
-        accountToolbar.setVisibility("accounts.innersloth.com".equals(host) ? View.VISIBLE : View.GONE);
+        accountToolbar.setVisibility(ACCOUNT_HOST.equals(host) ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean isAccountManagementPage() {
+        if (web == null || web.getUrl() == null) return false;
+        return ACCOUNT_HOST.equals(Uri.parse(web.getUrl()).getHost());
+    }
+
+    private boolean isSunDashPage() {
+        if (web == null || web.getUrl() == null) return false;
+        return HOME_HOST.equals(Uri.parse(web.getUrl()).getHost());
+    }
+
+    private void returnToSunDash() {
+        if (web == null) return;
+        pendingSharedUrl = "";
+        sharedDeliveryAttempts = 0;
+        web.stopLoading();
+        web.clearHistory();
+        web.loadUrl(HOME);
     }
 
     private void shareCurrentAccountUrl() {
         String url = web == null ? null : web.getUrl();
-        if (url == null || !"accounts.innersloth.com".equals(Uri.parse(url).getHost())) return;
+        if (url == null || !ACCOUNT_HOST.equals(Uri.parse(url).getHost())) return;
         Intent share = new Intent(Intent.ACTION_SEND);
         share.setType("text/plain");
         share.putExtra(Intent.EXTRA_TEXT, url);
@@ -122,51 +148,79 @@ public class MainActivity extends Activity {
 
     private void deliverSharedUrl() {
         if (web == null || pendingSharedUrl.isEmpty()) return;
-        String shared = pendingSharedUrl;
-        pendingSharedUrl = "";
-        String quoted = org.json.JSONObject.quote(shared);
+        final String shared = pendingSharedUrl;
+        final String quoted = org.json.JSONObject.quote(shared);
         web.evaluateJavascript(
-            "if (window.SunDashReceiveSharedUrl) window.SunDashReceiveSharedUrl(" + quoted + ");",
-            null
+            "(function(){if(typeof window.SunDashReceiveSharedUrl==='function'){window.SunDashReceiveSharedUrl(" + quoted + ");return true;}return false;})()",
+            value -> {
+                if ("true".equals(value)) {
+                    pendingSharedUrl = "";
+                    sharedDeliveryAttempts = 0;
+                } else if (sharedDeliveryAttempts++ < 12) {
+                    web.postDelayed(this::deliverSharedUrl, 250);
+                }
+            }
         );
+    }
+
+    private void handleIncomingIntent(Intent intent) {
+        String shared = readSharedUrl(intent);
+        if (shared.isEmpty()) return;
+        pendingSharedUrl = shared;
+        sharedDeliveryAttempts = 0;
+        if (web == null) return;
+        if (isSunDashPage()) {
+            deliverSharedUrl();
+        } else {
+            web.stopLoading();
+            web.loadUrl(HOME);
+        }
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        String shared = readSharedUrl(intent);
-        if (!shared.isEmpty()) {
-            pendingSharedUrl = shared;
-            web.loadUrl(HOME);
-        }
+        handleIncomingIntent(intent);
     }
 
     public class SunDashBridge {
         @JavascriptInterface
         public String getSharedUrl() {
-            String shared = pendingSharedUrl;
-            pendingSharedUrl = "";
-            return shared;
+            return pendingSharedUrl;
+        }
+
+        @JavascriptInterface
+        public String openAmongUs(String selectedModsJson) {
+            return startAmongUsWithMods(selectedModsJson);
         }
 
         @JavascriptInterface
         public String openAmongUs() {
-            try {
-                if (getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia") == null) {
-                    return "not_installed";
-                }
-                Intent launch = new Intent(MainActivity.this, FusionLaunchActivity.class);
-                startActivity(launch);
-                return "loader_opened";
-            } catch (Exception error) {
-                return "launch_failed";
+            return startAmongUsWithMods("[]");
+        }
+    }
+
+    private String startAmongUsWithMods(String selectedModsJson) {
+        try {
+            if (getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia") == null) {
+                return "not_installed";
             }
+            Intent launch = new Intent(MainActivity.this, FusionLaunchActivity.class);
+            launch.putExtra(FusionLaunchActivity.EXTRA_SELECTED_MODS, selectedModsJson == null ? "[]" : selectedModsJson);
+            startActivity(launch);
+            return "loader_opened";
+        } catch (Exception error) {
+            return "launch_failed";
         }
     }
 
     @Override
     public void onBackPressed() {
+        if (isAccountManagementPage()) {
+            returnToSunDash();
+            return;
+        }
         if (web != null && web.canGoBack()) {
             web.goBack();
             return;
