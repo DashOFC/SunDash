@@ -3,6 +3,13 @@ from pathlib import Path
 source_path = Path("android/app/src/fusioncore/java/dev/allofus/fusioncore/BootstrapActivity.java")
 source = source_path.read_text(encoding="utf-8")
 
+if "import com.dash.sundash.SunDashModInstaller;" not in source:
+    source = source.replace(
+        "package dev.allofus.fusioncore;\n",
+        "package dev.allofus.fusioncore;\n\nimport com.dash.sundash.SunDashModInstaller;\n",
+        1
+    )
+
 old_class_error = """        } catch (ClassNotFoundException e) {
             Log.e(TAG, "Failed to get class for launcher activity!");
             return;
@@ -20,6 +27,30 @@ old_init = """            initializeFusion(config);
 new_init = """            initializeFusion(config);
             Log.i(TAG, "Fusion native runtime initialized successfully");
             runOnMainThread(() -> {"""
+
+old_config_ready = """        Class<?> launcherClass;
+        try {"""
+new_config_ready = """        String selectedModsJson = getIntent().getStringExtra("com.dash.sundash.SELECTED_MODS");
+        try {
+            int installedMods = SunDashModInstaller.installSelectedMods(
+                    this,
+                    selectedModsJson,
+                    config.bepInExDirectory,
+                    message -> Log.i(TAG, message)
+            );
+            Log.i(TAG, "Prepared " + installedMods + " selected mod(s) in "
+                    + new File(config.bepInExDirectory, "plugins").getAbsolutePath());
+        } catch (Throwable t) {
+            failAndFinish("Failed while installing selected SunDash mods.", t);
+            return;
+        }
+
+        Class<?> launcherClass;
+        try {"""
+if old_config_ready not in source:
+    raise SystemExit("Could not find BootstrapActivity config-ready insertion point")
+source = source.replace(old_config_ready, new_config_ready, 1)
+
 if old_init not in source:
     raise SystemExit("Could not find Fusion initialization block")
 source = source.replace(old_init, new_init, 1)
