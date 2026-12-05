@@ -115,3 +115,11 @@ body[data-theme="light"] .theme-option.active{background:#dff4f8;border-color:#7
 .theme-option.active{background:#1a4057;border-color:#4bd9f4;color:#75e6f4;box-shadow:0 0 0 2px #4bd9f422}
 .theme-settings-row{align-items:center}
 @media(max-width:480px){.theme-settings-row{align-items:flex-start;flex-direction:column}}
+
+
+/* Website-only APK download actions and prominent creator credit */
+html.native-app .site-download-cta,
+html.native-app #update-notice{display:none!important}
+footer .footer-credit{display:inline-block;margin:0 2px;font-size:15px;font-weight:900;letter-spacing:.15px;color:#dcecff}
+footer .footer-credit b{font-size:inherit;color:var(--cyan)}
+@media(max-width:620px){footer .footer-credit{font-size:14px}}
