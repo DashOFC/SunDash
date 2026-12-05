@@ -202,9 +202,22 @@ public class MainActivity extends Activity {
         public String openAmongUs() {
             return startAmongUsWithMods("[]");
         }
+
+        @JavascriptInterface
+        public void exportDiagnostics() {
+            runOnUiThread(() -> {
+                String report = SunDashDiagnostics.buildReport(MainActivity.this);
+                Intent share = new Intent(Intent.ACTION_SEND);
+                share.setType("text/plain");
+                share.putExtra(Intent.EXTRA_SUBJECT, "SunDash - Relatório de diagnóstico");
+                share.putExtra(Intent.EXTRA_TEXT, report);
+                startActivity(Intent.createChooser(share, "Enviar diagnóstico do SunDash"));
+            });
+        }
     }
 
     private String startAmongUsWithMods(String selectedModsJson) {
+        SunDashDiagnostics.mark(this, "launcher_request", "Opening FusionCore bootstrap");
         try {
             if (getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia") == null) {
                 return "not_installed";
@@ -212,8 +225,10 @@ public class MainActivity extends Activity {
             Intent launch = new Intent(MainActivity.this, FusionLaunchActivity.class);
             launch.putExtra(FusionLaunchActivity.EXTRA_SELECTED_MODS, selectedModsJson == null ? "[]" : selectedModsJson);
             startActivity(launch);
+            SunDashDiagnostics.mark(this, "bootstrap_activity_started", "FusionLaunchActivity accepted launch request");
             return "loader_opened";
         } catch (Exception error) {
+            SunDashDiagnostics.mark(this, "launcher_error", Log.getStackTraceString(error));
             return "launch_failed";
         }
     }
