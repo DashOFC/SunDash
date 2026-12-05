@@ -41,16 +41,16 @@
     const overlay = document.createElement("div");
     overlay.id = "required-update-overlay";
     overlay.style.cssText = "position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:20px;background:rgba(3,7,17,.94);backdrop-filter:blur(14px)";
-    overlay.innerHTML = \`<section role="dialog" aria-modal="true" aria-labelledby="required-update-title" style="position:relative;width:min(100%,440px);box-sizing:border-box;padding:30px 24px;border:1px solid rgba(93,213,239,.38);border-radius:22px;background:linear-gradient(155deg,#142b45,#0b1425);color:#edf7ff;text-align:center;box-shadow:0 24px 90px #000b">
+    overlay.innerHTML = `<section role="dialog" aria-modal="true" aria-labelledby="required-update-title" style="position:relative;width:min(100%,440px);box-sizing:border-box;padding:30px 24px;border:1px solid rgba(93,213,239,.38);border-radius:22px;background:linear-gradient(155deg,#142b45,#0b1425);color:#edf7ff;text-align:center;box-shadow:0 24px 90px #000b">
       <button id="required-update-explore" type="button" aria-label="Fechar e explorar mods" title="Fechar e explorar mods" style="position:absolute;right:13px;top:12px;width:36px;height:36px;border:1px solid #52718b;border-radius:50%;background:#14283d;color:#eafaff;font-size:24px;line-height:1;cursor:pointer">×</button>
       <div style="width:66px;height:66px;margin:4px auto 18px;display:grid;place-items:center;border-radius:20px;background:rgba(87,218,240,.13);color:#64e3f5;font-size:34px">↻</div>
       <p style="margin:0 0 8px;color:#69deef;font-size:10px;font-weight:900;letter-spacing:2px">ATUALIZAÇÃO OBRIGATÓRIA</p>
-      <h2 id="required-update-title" style="margin:0 0 12px;font-size:25px">\${heading}</h2>
-      <p style="margin:0;color:#c1d2e5;font-size:14px;line-height:1.65">\${detail}</p>
+      <h2 id="required-update-title" style="margin:0 0 12px;font-size:25px">${heading}</h2>
+      <p style="margin:0;color:#c1d2e5;font-size:14px;line-height:1.65">${detail}</p>
       <p style="margin:14px 0 20px;color:#8fa9c2;font-size:12px;line-height:1.55">A opção de jogar fica bloqueada até a atualização. Você pode fechar esta tela somente para explorar a biblioteca de mods.</p>
-      <button id="required-update-action" type="button" style="width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(110deg,#55dced,#49a9ed);color:#061421;font-weight:900;font-size:14px;cursor:pointer">\${launcher ? "Baixar atualização do SunDash" : update.kind === "unsupported" ? "Entendi" : "Atualizar Among Us"}</button>
+      <button id="required-update-action" type="button" style="width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(110deg,#55dced,#49a9ed);color:#061421;font-weight:900;font-size:14px;cursor:pointer">${launcher ? "Baixar atualização do SunDash" : update.kind === "unsupported" ? "Entendi" : "Atualizar Among Us"}</button>
       <small style="display:block;margin-top:12px;color:#8198b1">O jogo só será liberado depois que a versão correta for detectada.</small>
-    </section>\`;
+    </section>`;
     document.body.appendChild(overlay);
     overlay.querySelector("#required-update-explore").addEventListener("click", () => {
       overlay.remove();
