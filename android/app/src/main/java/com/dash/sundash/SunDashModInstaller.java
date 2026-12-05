@@ -149,7 +149,7 @@ public final class SunDashModInstaller {
                 throw new IOException("Um dos mods selecionados tem um identificador inválido. Atualize a aba Mods.");
             }
             if (!isSafeDllName(fileName)) {
-                throw new IOException("O arquivo \\"" + fileName + "\\" não é uma DLL direta. Por enquanto o SunDash instala plugins .dll; ZIP/7Z/JSON ainda não são carregados.");
+                throw new IOException("O arquivo \"" + fileName + "\" não é uma DLL direta. Por enquanto o SunDash instala plugins .dll; ZIP/7Z/JSON ainda não são carregados.");
             }
             if (!ids.add(id)) continue;
             if (!fileNames.add(fileName)) {
