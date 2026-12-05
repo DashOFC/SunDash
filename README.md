@@ -9,11 +9,11 @@ Launcher Android em desenvolvimento para a comunidade de Among Us.
 3. Abra a execução concluída e baixe o artefato **SunDash-debug-apk**.
 4. Extraia o ZIP e instale `app-debug.apk` em um dispositivo Android compatível.
 
-O APK Android abre o site SunDash em uma WebView e possui uma ponte nativa para abrir o Among Us instalado. A aba Mods permite selecionar mods localmente e a aba Jogar mostra os selecionados. O carregamento dos arquivos de mod no jogo ainda não está implementado. A investigação do runtime Android, incluindo o APK Android do EriMods e uma alternativa open-source baseada em BepInEx, está documentada em [docs/android-mod-loader-integration.md](docs/android-mod-loader-integration.md). DLLs de Windows não são automaticamente compatíveis com Android.
+O APK Android abre o site SunDash em uma WebView e inicia o Among Us pelo FusionCore. As DLLs selecionadas são instaladas na pasta BepInEx/plugins depois que o FusionCore prepara o runtime. Isso confirma apenas a instalação do arquivo, não que o plugin seja compatível ou carregue: ele precisa ser feito para Android ARM64, IL2CPP, FusionCore/BepInEx e para a versão instalada do jogo. DLLs de Windows não são automaticamente compatíveis com Android.
 
 ## Conta Among Us
 
-O botão de conexão deve abrir o gerenciador oficial da Innersloth: https://accounts.innersloth.com/. A autenticação ocorre no site oficial; SunDash não deve receber nem armazenar a senha da conta.
+O botão de conexão abre o gerenciador oficial da Innersloth: https://accounts.innersloth.com/. A vinculação é concluída no site oficial. Ao retornar ao SunDash, o launcher abre o jogo; o Among Us usa a conta da plataforma ativa no Android. O SunDash não recebe nem armazena senhas ou tokens.
 
 ## Mods
 
