@@ -125,10 +125,19 @@ footer .footer-credit b{font-size:inherit;color:var(--cyan)}
 @media(max-width:620px){footer .footer-credit{font-size:14px}}
 
 
-/* Native APK Discord invitation near the SunDash icon */
-.discord-invite{display:none;color:#8ca6c3;text-decoration:none;font-size:10px;font-weight:700;line-height:1.5;letter-spacing:.05px}
-html.native-app .discord-invite{display:block}
-html.native-app .sidebar>.discord-invite{margin:-29px 9px 23px}
-html.native-app .discord-invite span{color:var(--cyan);text-decoration:underline;text-underline-offset:2px}
-html.native-app .account-discord-invite{margin:9px 0 13px;font-size:11px}
-@media(max-width:620px){html.native-app .sidebar>.discord-invite{margin:-5px 2px 12px;font-size:11px}}
+/* Discord invitation visible on website and in the APK */
+.discord-invite{display:block;color:#8ca6c3;text-decoration:none;font-size:10px;font-weight:700;line-height:1.5;letter-spacing:.05px}
+.sidebar>.discord-invite{margin:-29px 9px 23px}
+.discord-invite span{color:var(--cyan);text-decoration:underline;text-underline-offset:2px}
+.account-discord-invite{margin:9px 0 13px;font-size:11px}
+
+/* Short branded opening screen, following the user's saved light/dark theme */
+.startup-screen{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:#080d1b;color:#edf4ff;opacity:1;visibility:visible;transition:opacity .32s ease,visibility .32s ease}
+:root[data-theme="light"] .startup-screen{background:#f3f6fb;color:#17243a}
+.startup-screen-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.startup-brand{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:7px;padding:24px}
+.startup-logo{width:54px;height:54px;object-fit:contain;border-radius:15px;margin-bottom:4px}
+.startup-name{font:700 30px/1.1 'Space Grotesk',sans-serif;letter-spacing:-.8px;color:inherit}
+.startup-credit{font:700 13px/1.2 'DM Sans',sans-serif;letter-spacing:.25px;color:var(--cyan)}
+@media(max-width:620px){.sidebar>.discord-invite{margin:-5px 2px 12px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.startup-screen{transition:none}}
