@@ -9,59 +9,8 @@
   const title = $("#page-title");
   const kicker = $("#page-kicker");
   const toast = $("#toast");
-  let accountAcknowledged = localStorage.getItem("sundash-account-link-ack-v2") === "1" || sessionStorage.getItem("sundash-account-deferred") === "1";
-  const accountLinkStore = localStorage.getItem("sundash-account-link-store") || "";
-  const accountLinkReceivedAt = localStorage.getItem("sundash-account-link-received-at") || "";
-  // A escolha antiga de ignorar era persistente; migra para ignorar somente nesta sessão.
-  if (localStorage.getItem("sundash-account-deferred") === "1") localStorage.removeItem("sundash-account-deferred");
   let adminAuthenticated = false;
   let pendingSharedUrl = "";
-  function showAccountGate() {
-    if (document.getElementById("account-gate")) return;
-    const gate = document.createElement("div");
-    gate.id = "account-gate";
-    gate.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(5,10,22,.97);backdrop-filter:blur(12px);overflow:auto";
-    gate.innerHTML = `<section style="width:min(100%,500px);padding:28px;border:1px solid #31516e;border-radius:18px;background:linear-gradient(145deg,#142b48,#0e192a);box-shadow:0 25px 80px #0009;text-align:center;color:#edf4ff;font-family:inherit">
-      <img src="/icon.svg" alt="SunDash" style="width:76px;height:76px;object-fit:contain;border-radius:18px">
-      <p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p>
-      <h1 style="font-size:26px;margin:10px 0">Conectar conta Among Us</h1>
-      <div class="account-screenshots" aria-label="Passo a passo visual"><figure><img src="/assets/account-management.webp" alt="1. Escolha sua plataforma no Account Management"><figcaption>1 · Escolha a plataforma</figcaption></figure><figure><img src="/assets/google-account.webp" alt="2. Escolha sua conta Google"><figcaption>2 · Escolha sua conta</figcaption></figure></div>
-      <div class="account-steps">
-        <div class="account-step"><span>1</span><p>Escolha a sua plataforma</p></div>
-        <div class="account-step"><span>2</span><p>Escolha sua conta</p></div>
-        <div class="account-step"><span>3</span><p>Na página aberta dentro do SunDash, toque em “Compartilhar link” na barra superior</p></div>
-        <div class="account-step"><span>4</span><p>Escolha SunDash no menu de compartilhamento. O link será recebido automaticamente.</p></div>
-      </div>
-      <a href="https://accounts.innersloth.com/account-management" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
-      <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">URL recebido pelo compartilhamento (ou cole manualmente)</label>
-      <textarea id="account-return-url" rows="3" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
-      <button id="account-submit-url" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#55d9ed;color:#06121f;font-weight:800;cursor:pointer">Confirmar link recebido</button>
-      <button id="account-skip" type="button" class="account-skip-button">Não quero logar ainda</button>
-      <p id="account-link-status" role="status" style="min-height:18px;font-size:11px;color:#9fb2ca;line-height:1.5;margin:12px 0 0">O URL pode conter um token temporário. Não o envie a outras pessoas.</p>
-      <p style="font-size:10px;color:#8193ad;line-height:1.5;margin:12px 0 0">Privacidade: o SunDash verifica apenas o domínio e os parâmetros no seu navegador. Não envia nem armazena o token e não consegue confirmar a conta com a Innersloth; esta etapa não é autenticação oficial.</p>
-    </section>`;
-    document.body.appendChild(gate);
-    const status = gate.querySelector("#account-link-status");
-    if (pendingSharedUrl) { const shared = pendingSharedUrl; pendingSharedUrl = ""; setTimeout(() => { const field = gate.querySelector("#account-return-url"); if (!field || !gate.isConnected) return; field.value = shared; gate.querySelector("#account-submit-url").click(); }, 0); }
-    gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged = true; sessionStorage.setItem("sundash-account-deferred", "1"); gate.remove(); render(); notify("A conexão foi adiada nesta sessão. Ela será oferecida novamente quando você abrir o SunDash."); });
-    gate.querySelector("#account-submit-url").addEventListener("click", () => {
-      const field = gate.querySelector("#account-return-url");
-      let parsed;
-      try { parsed = new URL(field.value.trim()); } catch (_) { status.textContent = "Cole o endereço completo copiado da barra do navegador."; return; }
-      const validHost = parsed.protocol === "https:" && parsed.hostname === "accounts.innersloth.com" && parsed.pathname.startsWith("/account-management");
-      const hasToken = parsed.searchParams.has("token") && parsed.searchParams.has("store");
-      if (!validHost || !hasToken) { status.textContent = "Link não reconhecido. Use o URL completo de accounts.innersloth.com após escolher a conta."; return; }
-      const store = parsed.searchParams.get("store") || "plataforma";
-      field.value = "";
-      status.textContent = "Link recebido (" + store.toUpperCase() + "). O SunDash não validou sua identidade com a Innersloth.";
-      accountAcknowledged = true;
-      localStorage.setItem("sundash-account-link-ack-v2", "1");
-      localStorage.setItem("sundash-account-link-store", store);
-      localStorage.setItem("sundash-account-link-received-at", new Date().toISOString());
-      localStorage.removeItem("sundash-account-deferred");
-      setTimeout(() => { gate.remove(); render(); notify("Link recebido. Conta ainda não verificada oficialmente."); }, 900);
-    });
-  }
   let toastTimer;
   function notify(message) {
     toast.textContent = message; toast.classList.add("show");
@@ -112,11 +61,7 @@
     return `<section class="panel"><h3>Compartilhe sua ideia</h3><p>Tem uma sugestão para melhorar a comunidade? Escreva abaixo.</p><form id="suggestion-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="suggestion-name">Seu nome</label><input id="suggestion-name" minlength="2" maxlength="32" pattern=".*\\S.*" required autocomplete="nickname" placeholder="Digite seu nome (2 a 32 caracteres)"></div><div class="field"><label for="suggestion">Descrição da sugestão</label><textarea id="suggestion" maxlength="600" required placeholder="Descreva sua ideia para o SunDash..."></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span id="suggestion-status" class="form-note" role="status">Nome obrigatório (2 a 32 caracteres) e descrição obrigatória.</span></form></section>${items}`;
   }
   function settings() {
-    const linkReceived = localStorage.getItem("sundash-account-link-ack-v2") === "1" && !!localStorage.getItem("sundash-account-link-store");
-    const platform = localStorage.getItem("sundash-account-link-store") || "";
-    const statusLabel = linkReceived ? `LINK RECEBIDO · ${escapeHtml(platform.toUpperCase())} · NÃO VERIFICADO` : "NÃO CONECTADA";
-    const statusHelp = linkReceived ? "O link de retorno foi recebido neste dispositivo. A Innersloth não confirmou a identidade; isso ainda não é uma sessão autenticada." : "Nenhum link de retorno foi recebido ainda. Inicie a conexão para continuar.";
-    return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Gerencie sua identificação no SunDash. Você pode continuar usando o aplicativo como convidado.</p><div class="settings-row"><div><strong>Conta Among Us</strong><small>Abra o Account Management, escolha sua plataforma e conta, e depois cole o URL de retorno no SunDash.</small><span class="tag" style="display:inline-flex;margin-top:9px">${statusLabel}</span><small>${statusHelp}</small></div><button class="button-primary" id="settings-connect-account">${linkReceived ? "Atualizar link" : "Iniciar conexão"}</button></div><div class="settings-row"><div><strong>Modo convidado</strong><small>Você pode explorar mods e sugestões sem vincular uma conta.</small></div><span class="tag">ATIVO</span></div><p class="form-note">O SunDash valida apenas o formato do link. Não há integração de autenticação oficial com a Innersloth neste momento.</p></section>`;
+    return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Conta Among Us</h3><p>O SunDash não precisa receber sua senha nem um link com token. A autenticação da conta acontece no próprio Among Us, usando a conta da plataforma conectada ao aparelho (Google Play no Android).</p><div class="settings-row"><div><strong>Entrar no Among Us</strong><small>Abra o jogo pelo SunDash. Se o Google Play estiver conectado, o Among Us tentará entrar automaticamente. O estado real da conta aparece dentro do jogo.</small></div><button class="button-primary" id="settings-open-game" type="button">Abrir Among Us</button></div><div class="settings-row"><div><strong>Vincular plataformas</strong><small>Use o site oficial da Innersloth para unir contas e progresso entre plataformas. Essa operação é feita diretamente no site da Innersloth, não no SunDash.</small></div><a class="button-secondary" href="https://accounts.innersloth.com/account-management" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Account Management ↗</a></div><p class="form-note">Importante: o SunDash não oferece login próprio da Innersloth e não pode confirmar sua identidade. Nunca cole tokens, senhas ou links privados aqui.</p></section>`;
   }
   function profile() {
     return `<section class="panel"><h3>Perfil de convidado</h3><p>Você está navegando como convidado. Não é necessário criar uma conta para explorar o SunDash.</p><div class="list-item" style="margin-top:16px"><span class="tag">CONVIDADO</span><p>Seu perfil completo e sincronização de dados poderão ser adicionados em uma próxima atualização.</p></div></section>`;
@@ -153,13 +98,16 @@
   }
   function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function render() {
-    if (!accountAcknowledged) { content.innerHTML = ""; navigation.innerHTML = ""; showAccountGate(); return; }
     renderNav(); title.textContent = state.tab; kicker.textContent = state.area === "guest" ? "BEM-VINDO AO SUNDASH" : "GERENCIAMENTO DA COMUNIDADE";
     const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests};
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.go)));
-    const connectAccount = $("#settings-connect-account");
-    if (connectAccount) connectAccount.addEventListener("click", showAccountGate);
+    const settingsOpenGame = $("#settings-open-game");
+    if (settingsOpenGame) settingsOpenGame.addEventListener("click", () => {
+      const launchButton = document.querySelector("#launch-among-us");
+      if (launchButton) launchButton.click();
+      else { setTab("Jogar"); setTimeout(() => document.querySelector("#launch-among-us")?.click(), 0); }
+    });
     if (state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
     const refreshSuggestions = $("#refresh-suggestions");
     if (refreshSuggestions) refreshSuggestions.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); });
@@ -296,12 +244,6 @@
     } catch(e) { notify("Acesso negado. Verifique a senha."); }
   });
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify("Você está na área do Host."); });
-  window.SunDashReceiveSharedUrl = (url) => {
-    if (typeof url !== "string" || !url.trim()) return;
-    pendingSharedUrl = url.trim();
-    if (!document.getElementById("account-gate")) showAccountGate();
-    else { const field=document.querySelector("#account-return-url"); if(field){field.value=pendingSharedUrl; pendingSharedUrl=""; document.querySelector("#account-submit-url").click();} }
-  };
-  if (!accountAcknowledged) showAccountGate(); else render();
+  render();
   loadMods();
 })();
