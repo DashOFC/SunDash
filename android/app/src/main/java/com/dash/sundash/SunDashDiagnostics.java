@@ -29,7 +29,7 @@ public final class SunDashDiagnostics {
 
     public static String buildReport(Context context) {
         StringBuilder out = new StringBuilder();
-        out.append("SUNDASH DIAGNOSTIC REPORT · SCHEMA 1.2.5\n");
+        out.append("SUNDASH DIAGNOSTIC REPORT · SCHEMA 1.2.7\n");
         out.append("Generated: ").append(new java.util.Date()).append('\n');
         out.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         out.append("ABI: ").append(Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown").append('\n');
@@ -39,7 +39,7 @@ public final class SunDashDiagnostics {
         } catch (Exception e) { out.append("SunDash version: unavailable\n"); }
         try {
             PackageInfo game = context.getPackageManager().getPackageInfo("com.innersloth.spacemafia", 0);
-            out.append("Among Us: installed, versionCode=").append(game.versionCode).append('\n');
+            out.append("Among Us: installed, versionName=").append(game.versionName).append(", versionCode=").append(game.versionCode).append('\n');
         } catch (Exception e) { out.append("Among Us: NOT FOUND / package visibility blocked\n"); }
 
         android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -51,13 +51,16 @@ public final class SunDashDiagnostics {
 
         out.append("\nRUNTIME FILE SCAN\n");
         File ext = context.getExternalFilesDir(null);
-        File root = ext != null ? ext : context.getFilesDir();
-        out.append("App data root: ").append(root.getAbsolutePath()).append('\n');
-        scan(root, out, 0);
+        File internal = context.getFilesDir();
+        out.append("External app data root: ").append(ext == null ? "unavailable" : ext.getAbsolutePath()).append('\n');
+        out.append("Internal app data root: ").append(internal.getAbsolutePath()).append('\n');
+        if (ext != null) scan(ext, out, 0);
+        if (internal != null && (ext == null || !internal.equals(ext))) scan(internal, out, 0);
 
         out.append("\nBEPINEX LOG (last 180 lines)\n");
-        File log = findLog(root, 0);
-        if (log == null) out.append("LogOutput.log not found\n");
+        File log = ext == null ? null : findLog(ext, 0);
+        if (log == null) log = findLog(internal, 0);
+        if (log == null) out.append("LogOutput.log / LogOutput.txt not found\n");
         else {
             out.append("Path: ").append(log.getAbsolutePath()).append('\n');
             appendTail(log, out, 180);
@@ -83,7 +86,7 @@ public final class SunDashDiagnostics {
             } else if (n.equals("libcoreclr.so") || n.equals("libdobby.so") ||
                     n.equals("bepinex.unity.il2cpp.dll") || n.equals("il2cppinterop.runtime.dll") ||
                     n.equals("cpp2il.core.dll") || n.equals("0harmony.dll") ||
-                    n.equals("logoutput.log") || n.endsWith(".dll")) {
+                    n.equals("logoutput.log") || n.equals("logoutput.txt") || n.endsWith(".dll")) {
                 out.append(f.isFile() ? "FILE " : "MISSING ").append(f.getAbsolutePath())
                         .append(" (").append(f.length()).append(" bytes)\n");
             }
@@ -95,7 +98,7 @@ public final class SunDashDiagnostics {
         File[] files = dir.listFiles();
         if (files == null) return null;
         for (File f : files) {
-            if (f.isFile() && f.getName().equalsIgnoreCase("LogOutput.log")) return f;
+            if (f.isFile() && (f.getName().equalsIgnoreCase("LogOutput.log") || f.getName().equalsIgnoreCase("LogOutput.txt"))) return f;
             if (f.isDirectory()) {
                 File found = findLog(f, depth + 1);
                 if (found != null) return found;
