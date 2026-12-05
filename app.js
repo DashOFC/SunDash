@@ -91,6 +91,7 @@
     gate.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(5,10,22,.97);backdrop-filter:blur(12px);overflow:auto";
     gate.innerHTML = `<section style="width:min(100%,500px);padding:28px;border:1px solid #31516e;border-radius:18px;background:linear-gradient(145deg,#142b48,#0e192a);box-shadow:0 25px 80px #0009;text-align:center;color:#edf4ff;font-family:inherit">
       <img src="/icon.svg" alt="SunDash" style="width:76px;height:76px;object-fit:contain;border-radius:18px">
+      <a class="discord-invite native-only account-discord-invite" href="https://discord.gg/rRnBcGPaz" target="_blank" rel="noopener noreferrer">Entre no meu Discord: <span>discord.gg/rRnBcGPaz</span></a>
       <p style="font-size:10px;letter-spacing:2px;color:#66dff3;font-weight:800">SUNDASH · FEITO POR DASH</p>
       <h1 style="font-size:26px;margin:10px 0">Conectar conta Among Us</h1>
       <div class="account-screenshots" aria-label="Passo a passo visual"><figure><img src="/assets/account-management.webp" alt="1. Escolha sua plataforma no Account Management"><figcaption>1 · Escolha a plataforma</figcaption></figure><figure><img src="/assets/google-account.webp" alt="2. Escolha sua conta Google"><figcaption>2 · Escolha sua conta</figcaption></figure></div>
