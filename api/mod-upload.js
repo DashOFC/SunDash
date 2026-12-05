@@ -1,6 +1,5 @@
 const crypto = require("crypto");
 const { handleUpload } = require("@vercel/blob/client");
-const { put } = require("@vercel/blob");
 function validAdmin(req) {
   const secret = process.env.SUNDASH_HOST_PASSWORD;
   if (!secret) return false;
@@ -42,23 +41,7 @@ module.exports = async (req, res) => {
           })
         };
       },
-      onUploadCompleted: async ({ blob, tokenPayload }) => {
-        const meta = JSON.parse(tokenPayload || "{}");
-        const record = {
-          ...meta,
-          filePath: blob.pathname,
-          size: blob.size || null,
-          contentType: blob.contentType || "application/octet-stream",
-          createdAt: new Date().toISOString()
-        };
-        await put("mods/meta/" + meta.id + ".json", JSON.stringify(record), {
-          access: "private",
-          addRandomSuffix: false,
-          allowOverwrite: false,
-          contentType: "application/json",
-          token: process.env.BLOB_READ_WRITE_TOKEN
-        });
-      }
+
     });
     return res.status(200).json(result);
   } catch (error) {
