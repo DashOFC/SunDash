@@ -59,16 +59,17 @@ public final class SunDashModInstaller {
 
     private SunDashModInstaller() {}
 
-    public static int installSelectedMods(Context context, String payload, String bepInExDirectory, ProgressListener listener) throws Exception {
+    public static int installSelectedMods(Context context, String payload, String bepInExDirectory, String dotnetDirectory, ProgressListener listener) throws Exception {
         SunDashDiagnostics.mark(context, "mod_install_started", "Parsing selected mod list");
         List<ModFile> selected = parseSelectedMods(payload);
         if (bepInExDirectory == null || bepInExDirectory.trim().isEmpty()) {
             throw new IOException("O FusionCore não informou a pasta BepInEx.");
         }
         File bepinexRoot = new File(bepInExDirectory);
-        if (!bepinexRoot.isDirectory() && !bepinexRoot.mkdirs()) {
-            throw new IOException("Não foi possível preparar a pasta BepInEx do FusionCore.");
+        if (!bepinexRoot.isDirectory()) {
+            throw new IOException("O FusionCore não extraiu a pasta BepInEx esperada: " + bepinexRoot.getAbsolutePath());
         }
+        validateBepInExRuntime(bepinexRoot, dotnetDirectory, context);
         File pluginRoot = new File(bepinexRoot, "plugins");
         if (!pluginRoot.isDirectory() && !pluginRoot.mkdirs()) {
             throw new IOException("Não foi possível criar a pasta de plugins do BepInEx.");
@@ -124,9 +125,16 @@ public final class SunDashModInstaller {
                 }
             }
 
+            for (ModFile mod : selected) {
+                File installed = new File(pluginRoot, mod.fileName);
+                if (!installed.isFile() || installed.length() < 128L) {
+                    throw new IOException("A DLL não foi gravada corretamente em BepInEx/plugins: " + mod.fileName);
+                }
+                Log.i(TAG, "Verified plugin DLL: " + installed.getAbsolutePath() + " (" + installed.length() + " bytes)");
+            }
             preferences.edit().putStringSet(PREF_MANAGED_FILES, new HashSet<>(nextManaged)).apply();
             committed = true;
-            SunDashDiagnostics.mark(context, "mod_install_completed", "Installed " + selected.size() + " DLL(s) in " + pluginRoot.getAbsolutePath());
+            SunDashDiagnostics.mark(context, "mod_install_completed", "Verified " + selected.size() + " DLL(s) in " + pluginRoot.getAbsolutePath());
             report(listener, selected.isEmpty()
                     ? "Mods desativados removidos. Iniciando o jogo…"
                     : "DLLs instaladas na pasta BepInEx/plugins.");
@@ -135,6 +143,31 @@ public final class SunDashModInstaller {
             deleteRecursively(stage);
             if (!committed) { Log.w(TAG, "Plugin staging ended without committing the selected DLL set."); SunDashDiagnostics.mark(context, "mod_install_failed", "Installation did not commit; inspect FusionCore/SunDashMods logcat"); }
         }
+    }
+
+    private static void validateBepInExRuntime(File bepInExRoot, String dotnetDirectory, Context context) throws IOException {
+        File core = new File(bepInExRoot, "core");
+        File chainloader = new File(core, "BepInEx.Unity.IL2CPP.dll");
+        File baseCore = new File(core, "BepInEx.Core.dll");
+        if (!chainloader.isFile() || chainloader.length() < 128L || !baseCore.isFile() || baseCore.length() < 128L) {
+            throw new IOException("O runtime BepInEx IL2CPP está incompleto. Esperado: "
+                    + chainloader.getAbsolutePath() + " e " + baseCore.getAbsolutePath()
+                    + ". O jogo não será iniciado como se os mods estivessem prontos.");
+        }
+        if (dotnetDirectory == null || dotnetDirectory.trim().isEmpty()) {
+            throw new IOException("O FusionCore não informou a pasta do runtime .NET.");
+        }
+        File dotnetRoot = new File(dotnetDirectory);
+        File[] runtimeFiles = dotnetRoot.listFiles();
+        if (!dotnetRoot.isDirectory() || runtimeFiles == null || runtimeFiles.length == 0) {
+            throw new IOException("O runtime .NET ARM64 não foi extraído corretamente: "
+                    + dotnetRoot.getAbsolutePath());
+        }
+        SunDashDiagnostics.mark(context, "bepinex_runtime_verified",
+                "IL2CPP chainloader and BepInEx.Core verified at " + core.getAbsolutePath()
+                        + "; .NET runtime at " + dotnetRoot.getAbsolutePath());
+        Log.i(TAG, "BepInEx IL2CPP runtime verified: " + core.getAbsolutePath());
+        Log.i(TAG, ".NET runtime directory verified: " + dotnetRoot.getAbsolutePath());
     }
 
     private static List<ModFile> parseSelectedMods(String payload) throws Exception {
@@ -218,15 +251,17 @@ public final class SunDashModInstaller {
 
     private static void validateManagedAssembly(File file) throws IOException {
         try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
-            if (input.length() < 128) throw new IOException("A DLL selecionada é pequena demais ou está corrompida.");
+            long fileLength = input.length();
+            if (fileLength < 256L) throw new IOException("A DLL selecionada é pequena demais ou está corrompida.");
             byte[] mz = new byte[2];
             input.readFully(mz);
             if (mz[0] != 'M' || mz[1] != 'Z') {
-                throw new IOException("O arquivo baixado não parece ser uma DLL .NET/PE válida.");
+                throw new IOException("O arquivo baixado não contém uma assinatura PE válida.");
             }
+
             input.seek(0x3c);
-            int peOffset = Integer.reverseBytes(input.readInt());
-            if (peOffset < 64 || peOffset > input.length() - 4) {
+            long peOffset = Integer.toUnsignedLong(Integer.reverseBytes(input.readInt()));
+            if (peOffset < 64L || peOffset > fileLength - 24L) {
                 throw new IOException("A DLL não contém um cabeçalho PE válido.");
             }
             input.seek(peOffset);
@@ -234,6 +269,32 @@ public final class SunDashModInstaller {
             input.readFully(signature);
             if (signature[0] != 'P' || signature[1] != 'E' || signature[2] != 0 || signature[3] != 0) {
                 throw new IOException("A DLL não contém um cabeçalho PE válido.");
+            }
+
+            input.seek(peOffset + 20L);
+            int optionalHeaderSize = Short.toUnsignedInt(Short.reverseBytes(input.readShort()));
+            long optionalHeader = peOffset + 24L;
+            if (optionalHeaderSize < 112 || optionalHeader + optionalHeaderSize > fileLength) {
+                throw new IOException("O cabeçalho PE da DLL está incompleto.");
+            }
+            input.seek(optionalHeader);
+            int magic = Short.toUnsignedInt(Short.reverseBytes(input.readShort()));
+            long dataDirectoryOffset;
+            if (magic == 0x10b) dataDirectoryOffset = optionalHeader + 96L;       // PE32
+            else if (magic == 0x20b) dataDirectoryOffset = optionalHeader + 112L; // PE32+
+            else throw new IOException("Formato PE não reconhecido para a DLL.");
+
+            // IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR (index 14) distinguishes a managed .NET assembly
+            // from an arbitrary native Windows DLL renamed to .dll.
+            long cliDirectory = dataDirectoryOffset + (14L * 8L);
+            if (cliDirectory + 8L > optionalHeader + optionalHeaderSize) {
+                throw new IOException("A DLL não contém o diretório CLR/COM esperado.");
+            }
+            input.seek(cliDirectory);
+            long cliRva = Integer.toUnsignedLong(Integer.reverseBytes(input.readInt()));
+            long cliSize = Integer.toUnsignedLong(Integer.reverseBytes(input.readInt()));
+            if (cliRva == 0L || cliSize < 0x48L) {
+                throw new IOException("O arquivo não é um Assembly .NET gerenciado e não pode ser carregado como plugin BepInEx.");
             }
         }
     }
