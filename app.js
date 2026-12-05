@@ -17,8 +17,8 @@
   let adminAuthenticated = false;
   let pendingSharedUrl = "";
   function compareVersions(a, b) {
-    const aa = String(a || "").match(/\\d+/g);
-    const bb = String(b || "").match(/\\d+/g);
+    const aa = String(a || "").match(/\d+/g);
+    const bb = String(b || "").match(/\d+/g);
     if (!aa || !bb) return null;
     for (let i = 0; i < Math.max(aa.length, bb.length); i++) {
       const x = Number(aa[i] || 0), y = Number(bb[i] || 0);
