@@ -1,9 +1,9 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, mods: [], modsLoaded: false, modsLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
+  const state = { area: "guest", tab: "Início", suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
   const guestTabs = ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
-  const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações"];
-  const icons = {"Início":"⌂","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦"};
+  const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
+  const icons = {"Início":"⌂","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦","Diagnósticos":"⌕"};
   const navigation = $("#navigation");
   const content = $("#content");
   const title = $("#page-title");
@@ -227,11 +227,56 @@
   function requests() {
     return `<div class="empty-state"><div class="empty-icon">↗</div><h3>Nenhuma solicitação pendente</h3><p>As solicitações da comunidade aparecerão aqui quando esse recurso estiver conectado a um sistema de contas.</p></div>`;
   }
+
+  function hostDiagnostics() {
+    const items = state.diagnostics.length
+      ? state.diagnostics.map(item => `<article class="panel diagnostic-card" style="margin-top:14px">
+          <div class="section-heading">
+            <div><h3>${escapeHtml(item.device || "Teste Android")}</h3><p>${item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : "Data não informada"}</p></div>
+            <button class="button-secondary" type="button" data-delete-diagnostic="${escapeHtml(item.id)}">Apagar</button>
+          </div>
+          <div class="list-item"><small>SunDash: ${escapeHtml(item.sunDashVersion || "não identificado")}</small><small>Among Us: ${escapeHtml(item.amongUsVersion || "não identificado")}</small></div>
+          <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Ver relatório completo</summary>
+            <pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;padding:14px;border-radius:10px;background:rgba(0,0,0,.22);font:11px/1.5 ui-monospace,monospace">${escapeHtml(item.report || "")}</pre>
+          </details>
+        </article>`).join("")
+      : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>Nenhum diagnóstico salvo</h3><p>Cole abaixo o relatório exportado pelo SunDash Android. Depois de salvar, ele ficará disponível aqui para consulta.</p></div>`;
+    return `<section class="panel">
+      <p class="eyebrow">FERRAMENTAS DO HOST</p><h3>Diagnósticos do Android</h3>
+      <p>Para trazer um relatório, abra Configurações no APK, toque em <b>Enviar relatório</b>, copie o texto compartilhado e cole no campo abaixo.</p>
+      <form id="diagnostic-form" class="form-grid" style="margin-top:18px">
+        <div class="field"><label for="diagnostic-device">Identificação do teste</label><input id="diagnostic-device" maxlength="60" value="Teste Android" placeholder="Ex.: Celular do teste"></div>
+        <div class="field"><label for="diagnostic-report">Relatório completo</label><textarea id="diagnostic-report" rows="9" maxlength="45000" required placeholder="Cole aqui o texto completo do relatório de diagnóstico..."></textarea><small>Máximo de 45.000 caracteres. O conteúdo será armazenado de forma privada.</small></div>
+        <button class="button-primary" type="submit">Salvar relatório</button>
+        <span id="diagnostic-status" class="form-note" role="status">Somente o Host autenticado consegue visualizar ou apagar os relatórios salvos.</span>
+      </form>
+    </section>
+    <div class="section-heading" style="margin-top:22px"><div><h2>Relatórios recebidos · ${state.diagnostics.length}</h2><p>Os 25 relatórios mais recentes aparecem aqui.</p></div><button class="button-secondary" id="refresh-diagnostics" type="button">Atualizar</button></div>
+    ${items}`;
+  }
+
+  async function loadDiagnostics() {
+    if (state.diagnosticsLoading) return;
+    state.diagnosticsLoading = true;
+    try {
+      const response = await fetch("/api/diagnostics", { credentials:"same-origin", cache:"no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível carregar os diagnósticos.");
+      state.diagnostics = Array.isArray(data.diagnostics) ? data.diagnostics : [];
+      state.diagnosticsLoaded = true;
+      if (state.area === "host" && state.tab === "Diagnósticos") render();
+    } catch (error) {
+      notify(error.message || "Não foi possível carregar os diagnósticos.");
+    } finally {
+      state.diagnosticsLoading = false;
+    }
+  }
+
   function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function render() {
     if (!accountAcknowledged) { content.innerHTML = ""; navigation.innerHTML = ""; showAccountGate(); return; }
     renderNav(); title.textContent = state.tab; kicker.textContent = state.area === "guest" ? "BEM-VINDO AO SUNDASH" : "GERENCIAMENTO DA COMUNIDADE";
-    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests};
+    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics};
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.go)));
     const connectAccount = $("#settings-connect-account");
@@ -250,6 +295,7 @@
       notify(button.dataset.themeChoice === "light" ? "Tema branco ativado." : "Tema escuro ativado.");
     }));
     if (state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
+    if (state.area === "host" && state.tab === "Diagnósticos" && !state.diagnosticsLoaded) loadDiagnostics();
     const refreshSuggestions = $("#refresh-suggestions");
     if (refreshSuggestions) refreshSuggestions.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); });
     content.querySelectorAll("[data-delete-suggestion]").forEach(button => button.addEventListener("click", async () => {
@@ -266,6 +312,32 @@
         notify("Sugestão apagada.");
       } catch(error) { button.disabled = false; button.textContent = "Apagar mensagem"; notify(error.message || "Falha ao apagar sugestão."); }
     }));
+    const refreshDiagnostics = $("#refresh-diagnostics");
+    if (refreshDiagnostics) refreshDiagnostics.addEventListener("click", () => loadDiagnostics());
+    const diagnosticForm = $("#diagnostic-form");
+    if (diagnosticForm) diagnosticForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode salvar relatórios."); return; }
+      const report = $("#diagnostic-report").value.trim();
+      const device = $("#diagnostic-device").value.trim() || "Teste Android";
+      const status = $("#diagnostic-status");
+      const submit = diagnosticForm.querySelector('button[type="submit"]');
+      if (report.length < 100 || report.length > 45000) { if (status) status.textContent = "Cole um relatório válido com até 45.000 caracteres."; return; }
+      submit.disabled = true; submit.textContent = "Salvando...";
+      if (status) status.textContent = "Enviando relatório privado...";
+      try {
+        const response = await fetch("/api/diagnostics", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({device,report}) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Não foi possível salvar o relatório.");
+        state.diagnostics.unshift(data.diagnostic);
+        state.diagnosticsLoaded = true;
+        render();
+        notify("Relatório salvo no painel do Host.");
+      } catch (error) {
+        submit.disabled = false; submit.textContent = "Salvar relatório";
+        if (status) status.textContent = error.message || "Falha ao salvar relatório.";
+      }
+    });
     const sf = $("#suggestion-form");
     if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); const author=$("#suggestion-name").value.trim(); const status=$("#suggestion-status"); if(author.length<2||author.length>32){if(status)status.textContent="Digite um nome válido com pelo menos 2 caracteres."; $("#suggestion-name").focus(); return;} if(value.length<3||value.length>600){if(status)status.textContent="A descrição deve ter entre 3 e 600 caracteres."; $("#suggestion").focus(); return;} const submit=sf.querySelector("button[type=submit]"); if(status)status.textContent="Enviando sua sugestão…"; submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:author,text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render(); notify("Sugestão publicada para toda a comunidade!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
     if ((state.tab === "Mods" || state.tab === "Jogar") && !state.modsLoaded) loadMods();
@@ -336,6 +408,25 @@
     if (refreshMods) { refreshMods.disabled = true; refreshMods.textContent = "Atualizando…"; state.modsLoaded = false; await loadMods(); return; }
     const refreshSuggestions = event.target.closest("#refresh-suggestions");
     if (refreshSuggestions) { refreshSuggestions.disabled = true; refreshSuggestions.textContent = "Atualizando…"; await loadAdminSuggestions(); return; }
+    const deleteDiagnostic = event.target.closest("[data-delete-diagnostic]");
+    if (deleteDiagnostic) {
+      if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode apagar relatórios."); return; }
+      const id = deleteDiagnostic.getAttribute("data-delete-diagnostic");
+      if (!id || !confirm("Apagar este relatório de diagnóstico permanentemente?")) return;
+      deleteDiagnostic.disabled = true; deleteDiagnostic.textContent = "Apagando...";
+      try {
+        const response = await fetch("/api/diagnostics", { method:"DELETE", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id}) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Não foi possível apagar o relatório.");
+        state.diagnostics = state.diagnostics.filter(item => item.id !== id);
+        render();
+        notify("Relatório apagado.");
+      } catch (error) {
+        deleteDiagnostic.disabled = false; deleteDiagnostic.textContent = "Apagar";
+        notify(error.message || "Falha ao apagar relatório.");
+      }
+      return;
+    }
     const deleteButton = event.target.closest("[data-delete-suggestion]");
     if (deleteButton) {
       if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode apagar mensagens."); return; }
