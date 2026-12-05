@@ -16,14 +16,68 @@
   if (localStorage.getItem("sundash-account-deferred") === "1") localStorage.removeItem("sundash-account-deferred");
   let adminAuthenticated = false;
   let pendingSharedUrl = "";
-  function launchSelectedGame() {
-    if (!window.SunDashNative || typeof window.SunDashNative.openAmongUs !== "function") { notify("Para abrir o Among Us, use o APK SunDash no Android."); return; }
+  function compareVersions(a, b) {
+    const aa = String(a || "").match(/\\d+/g);
+    const bb = String(b || "").match(/\\d+/g);
+    if (!aa || !bb) return null;
+    for (let i = 0; i < Math.max(aa.length, bb.length); i++) {
+      const x = Number(aa[i] || 0), y = Number(bb[i] || 0);
+      if (x !== y) return x - y;
+    }
+    return 0;
+  }
+
+  async function launchSelectedGame() {
+    const bridge = window.SunDashNative;
+    if (!bridge || typeof bridge.openAmongUs !== "function") { notify("Para abrir o Among Us, use o APK SunDash no Android."); return; }
     if (!state.modsLoaded) { notify("O catálogo ainda está carregando. Aguarde e toque em Abrir Among Us novamente."); loadMods(); return; }
+
+    let versions;
+    try {
+      const response = await fetch("/version.json?check=" + Date.now(), { cache: "no-store" });
+      if (!response.ok) throw new Error("version metadata unavailable");
+      versions = await response.json();
+    } catch (_) {
+      alert("Não foi possível verificar a versão do Among Us. O Among Us ou o SunDash precisa ser atualizado. Confira sua conexão e tente novamente.");
+      return;
+    }
+
+    const gameVersion = typeof bridge.getInstalledAmongUsVersion === "function" ? bridge.getInstalledAmongUsVersion() : "";
+    const launcherVersion = typeof bridge.getSunDashVersion === "function" ? bridge.getSunDashVersion() : "";
+    const cmpGame = compareVersions(gameVersion, versions.amongUsLatestVersion);
+    const cmpLauncher = compareVersions(launcherVersion, versions.version);
+    const cmpSupported = compareVersions(gameVersion, versions.amongUsSupportedVersion);
+
+    if (cmpGame === null || cmpLauncher === null || cmpSupported === null) {
+      alert("Não foi possível verificar a versão do Among Us. O Among Us ou o SunDash precisa ser atualizado.");
+      return;
+    }
+
+    if (cmpLauncher < 0) {
+      if (versions.apkUrl) {
+        alert("O SunDash precisa ser atualizado. Vamos abrir a página para baixar a versão mais recente.");
+        window.open(versions.apkUrl, "_blank");
+      } else {
+        alert("Ainda não existe uma atualização do SunDash disponível. Aguarde a atualização do launcher.");
+      }
+      return;
+    }
+
+    if (cmpGame < 0) {
+      alert("O Among Us precisa ser atualizado para a versão " + versions.amongUsLatestVersion + " antes de continuar.");
+      return;
+    }
+
+    if (cmpGame > 0 || cmpSupported < 0) {
+      alert("O Among Us recebeu uma atualização, mas o SunDash ainda não oferece suporte a essa versão. Aguarde a atualização do SunDash.");
+      return;
+    }
+
     const selectedMods = state.mods.filter(m => isModActive(m.id));
     const invalidMod = selectedMods.find(m => !String(m.fileName || "").toLowerCase().endsWith(".dll"));
     if (invalidMod) { notify('O mod "' + invalidMod.name + '" não é uma DLL aceita pelo loader atual.'); return; }
     const payload = JSON.stringify(selectedMods.map(m => ({id:m.id,fileName:m.fileName,name:m.name,version:m.version,kind:m.kind})));
-    const result = window.SunDashNative.openAmongUs(payload);
+    const result = bridge.openAmongUs(payload);
     if (result === "loader_opened") notify("Abrindo Among Us pelo FusionCore. Confira o indicador da conta no menu do jogo.");
     else if (result === "not_installed") notify("Among Us não está instalado neste dispositivo.");
     else notify("Não foi possível iniciar o Among Us pelo FusionCore.");
