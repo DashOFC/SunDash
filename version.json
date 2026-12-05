@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.3",
   "apkUrl": "https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk",
-  "notes": "Fluxo de link de conta e melhorias do launcher."
+  "notes": "Instalação de DLLs selecionadas pelo FusionCore e correção do retorno do compartilhamento da conta."
 }
