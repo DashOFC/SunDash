@@ -47,6 +47,7 @@
     const cmpGame = compareVersions(gameVersion, versions.amongUsLatestVersion);
     const cmpLauncher = compareVersions(launcherVersion, versions.version);
     const cmpSupported = compareVersions(gameVersion, versions.amongUsSupportedVersion);
+    const cmpSupportedLatest = compareVersions(versions.amongUsSupportedVersion, versions.amongUsLatestVersion);
 
     if (cmpGame === null || cmpLauncher === null || cmpSupported === null) {
       alert("Não foi possível verificar a versão do Among Us. O Among Us ou o SunDash precisa ser atualizado.");
@@ -56,7 +57,7 @@
     if (cmpLauncher < 0) {
       if (versions.apkUrl) {
         alert("O SunDash precisa ser atualizado. Vamos abrir a página para baixar a versão mais recente.");
-        window.open(versions.apkUrl, "_blank");
+        window.location.href = versions.apkUrl;
       } else {
         alert("Ainda não existe uma atualização do SunDash disponível. Aguarde a atualização do launcher.");
       }
@@ -68,7 +69,7 @@
       return;
     }
 
-    if (cmpGame > 0 || cmpSupported < 0) {
+    if (cmpGame > 0 || cmpSupported > 0 || cmpSupportedLatest < 0) {
       alert("O Among Us recebeu uma atualização, mas o SunDash ainda não oferece suporte a essa versão. Aguarde a atualização do SunDash.");
       return;
     }
