@@ -139,5 +139,7 @@ footer .footer-credit b{font-size:inherit;color:var(--cyan)}
 .startup-logo{width:54px;height:54px;object-fit:contain;border-radius:15px;margin-bottom:4px}
 .startup-name{font:700 30px/1.1 'Space Grotesk',sans-serif;letter-spacing:-.8px;color:inherit}
 .startup-credit{font:700 13px/1.2 'DM Sans',sans-serif;letter-spacing:.25px;color:var(--cyan)}
+.startup-contributor{font:600 12px/1.25 'DM Sans',sans-serif;letter-spacing:.15px;color:rgba(237,244,255,.78)}
+.startup-contributor span{color:#ff9b35;font-weight:800}
 @media(max-width:620px){.sidebar>.discord-invite{margin:-5px 2px 12px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.startup-screen{transition:none}}
