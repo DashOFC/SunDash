@@ -42,6 +42,7 @@ public final class FusionLaunchActivity extends Activity {
         root.addView(statusView);
 
         setContentView(root);
+        SunDashDiagnostics.mark(this, "fusion_launch_activity", "FusionLaunchActivity created");
         prepareModsAndLaunch();
     }
 
@@ -53,6 +54,7 @@ public final class FusionLaunchActivity extends Activity {
 
     private void prepareModsAndLaunch() {
         if (bootstrapStarted || isFinishing()) return;
+        SunDashDiagnostics.mark(this, "preparing_mods", "Checking Among Us and selected mod list");
         if (getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia") == null) {
             Toast.makeText(this, "Among Us não está instalado.", Toast.LENGTH_LONG).show(); finish(); return;
         }
@@ -70,10 +72,12 @@ public final class FusionLaunchActivity extends Activity {
             intent.putExtra(BootstrapActivity.EXTRA_USE_ORIGINAL_LIBUNITY, false);
             intent.putExtra(BootstrapActivity.EXTRA_USE_IL2CPP2MONO, false);
             intent.putExtra(EXTRA_SELECTED_MODS, selectedMods);
+            SunDashDiagnostics.mark(this, "bootstrap_intent_sent", "Starting FusionCore BootstrapActivity");
             startActivity(intent);
             finish();
         } catch (Exception error) {
             bootstrapStarted = false;
+            SunDashDiagnostics.mark(this, "fusion_launch_error", error.toString());
             setStatus("Não foi possível iniciar o FusionCore: " + error.getMessage());
             Toast.makeText(this, "Falha ao iniciar o FusionCore.", Toast.LENGTH_LONG).show();
         }
