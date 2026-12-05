@@ -25,20 +25,20 @@ module.exports = async (req, res) => {
       request: req,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         const ext = String(pathname).toLowerCase().split(".").pop();
-        if (!["dll","zip","json","7z"].includes(ext)) throw new Error("Formato não permitido.");
+        if (ext !== "dll") throw new Error("O SunDash instala somente plugins DLL diretos.");
         let meta = {};
         try { meta = JSON.parse(clientPayload || "{}"); } catch {}
         return {
-          allowedContentTypes: ["application/octet-stream","application/zip","application/json","application/x-msdownload","application/vnd.microsoft.portable-executable","application/x-7z-compressed"],
+          allowedContentTypes: ["application/octet-stream","application/x-msdownload","application/vnd.microsoft.portable-executable"],
           addRandomSuffix: true,
-          maximumSizeInBytes: 250 * 1024 * 1024,
+          maximumSizeInBytes: 100 * 1024 * 1024,
           tokenPayload: JSON.stringify({
             id: crypto.randomUUID(),
             name: String(meta.name || "").slice(0,70),
             detail: String(meta.detail || "").slice(0,400),
             version: String(meta.version || "—").slice(0,20),
             kind: String(meta.kind || "Mod").slice(0,40),
-            fileName: String(meta.fileName || pathname.split("/").pop()).replace(/[\\/]/g,"_").slice(0,120)
+            fileName: String(meta.fileName || pathname.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120)
           })
         };
       },
