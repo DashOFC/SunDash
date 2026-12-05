@@ -637,14 +637,14 @@
   adminButton.addEventListener("click", async () => {
     if(adminAuthenticated) {
       await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({logout:true})});
-      adminAuthenticated=false; state.area="guest"; state.tab="Início"; adminButton.textContent="Painel admin"; render(); notify("Sessão administrativa encerrada."); return;
+      adminAuthenticated=false; state.area="guest"; state.tab="Início"; adminButton.textContent="Administração"; render(); notify("Sessão administrativa encerrada."); return;
     }
     const password = await showAdminLogin();
     if (password === null) return;
     try {
       const response=await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
       if(!response.ok) throw new Error("Senha incorreta");
-      adminAuthenticated=true; state.area="host"; state.tab="Visão geral"; state.suggestionsLoaded=false; adminButton.textContent="Sair do admin"; render(); loadAdminSuggestions(); notify("Acesso administrativo autorizado.");
+      adminAuthenticated=true; state.area="host"; state.tab="Visão geral"; state.suggestionsLoaded=false; adminButton.textContent="Administração"; render(); loadAdminSuggestions(); notify("Acesso administrativo autorizado.");
     } catch(e) { notify("Acesso negado. Verifique a senha."); }
   });
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify("Você está na área do Host."); });
