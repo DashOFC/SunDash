@@ -1,5 +1,7 @@
 {
-  "version": "1.2.4",
+  "version": "1.2.6",
   "apkUrl": "https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk",
-  "notes": "Retorno da conta abre o Among Us; mods são instalados depois da preparação do BepInEx pelo FusionCore."
+  "amongUsLatestVersion": "2026.12.1",
+  "amongUsSupportedVersion": "2026.12.1",
+  "notes": "Verificação de versão do Among Us e do SunDash antes de iniciar o jogo."
 }
