@@ -169,10 +169,13 @@ public class MainActivity extends Activity {
         pendingSharedUrl = shared;
         sharedDeliveryAttempts = 0;
         if (web == null) return;
+        web.stopLoading();
+        // The shared link came from an external account page. Remove it from WebView history
+        // so Android Back cannot trap the player in the Innersloth redirect chain.
+        web.clearHistory();
         if (isSunDashPage()) {
             deliverSharedUrl();
         } else {
-            web.stopLoading();
             web.loadUrl(HOME);
         }
     }
