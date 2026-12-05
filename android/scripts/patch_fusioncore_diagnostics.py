@@ -70,7 +70,6 @@ source = source.replace(old_launch, new_launch, 1)
 
 old_fail = """    private void failAndFinish(String message, Throwable error) {
         runOnMainThread(() -> {
-            SunDashDiagnostics.mark(this, "fusion_bootstrap_failed", message + (error == null ? "" : ": " + error));
             if (error != null) {
                 Log.e(TAG, message, error);
             } else {
@@ -85,6 +84,7 @@ old_fail = """    private void failAndFinish(String message, Throwable error) {
     }"""
 new_fail = """    private void failAndFinish(String message, Throwable error) {
         runOnMainThread(() -> {
+            SunDashDiagnostics.mark(this, "fusion_bootstrap_failed", message + (error == null ? "" : ": " + error));
             if (error != null) {
                 Log.e(TAG, message, error);
             } else {
