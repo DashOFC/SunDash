@@ -1,0 +1,147 @@
+from pathlib import Path
+
+source_path = Path("android/app/src/fusioncore/java/dev/allofus/fusioncore/BootstrapActivity.java")
+source = source_path.read_text(encoding="utf-8")
+
+old_class_error = """        } catch (ClassNotFoundException e) {
+            Log.e(TAG, "Failed to get class for launcher activity!");
+            return;
+        }"""
+new_class_error = """        } catch (ClassNotFoundException e) {
+            failAndFinish("Failed to load game launcher activity: " + launcherComponent.getClassName(), e);
+            return;
+        }"""
+if old_class_error not in source:
+    raise SystemExit("Could not find BootstrapActivity launcher-class error block")
+source = source.replace(old_class_error, new_class_error, 1)
+
+old_init = """            initializeFusion(config);
+            runOnMainThread(() -> {"""
+new_init = """            initializeFusion(config);
+            Log.i(TAG, "Fusion native runtime initialized successfully");
+            runOnMainThread(() -> {"""
+if old_init not in source:
+    raise SystemExit("Could not find Fusion initialization block")
+source = source.replace(old_init, new_init, 1)
+
+old_launch = """                    startActivity(intentWrapped);
+                    finish();"""
+new_launch = """                    Log.i(TAG, "Starting injected game activity: " + className);
+                    startActivity(intentWrapped);
+                    Log.i(TAG, "Injected game activity start request submitted");
+                    finish();"""
+if old_launch not in source:
+    raise SystemExit("Could not find injected activity launch block")
+source = source.replace(old_launch, new_launch, 1)
+
+old_fail = """    private void failAndFinish(String message, Throwable error) {
+        runOnMainThread(() -> {
+            if (error != null) {
+                Log.e(TAG, message, error);
+            } else {
+                Log.e(TAG, message);
+            }
+            if (statusView != null) {
+                statusView.setText(getString(R.string.bootstrap_status_error));
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            finish();
+        });
+    }"""
+new_fail = """    private void failAndFinish(String message, Throwable error) {
+        runOnMainThread(() -> {
+            if (error != null) {
+                Log.e(TAG, message, error);
+            } else {
+                Log.e(TAG, message);
+            }
+            if (statusView != null) {
+                statusView.setText(getString(R.string.bootstrap_status_error));
+            }
+            if (spinnerProgress != null) {
+                spinnerProgress.setVisibility(View.GONE);
+            }
+            if (downloadProgress != null) {
+                downloadProgress.setVisibility(View.GONE);
+            }
+            if (progressDetailsView != null) {
+                progressDetailsView.setVisibility(View.VISIBLE);
+                String details = message;
+                if (error != null) {
+                    details += "\\n\\n" + Log.getStackTraceString(error);
+                }
+                progressDetailsView.setText(details);
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            // Keep the error screen visible so the failure can be read and diagnosed.
+        });
+    }"""
+if old_fail not in source:
+    raise SystemExit("Could not find failAndFinish implementation")
+source = source.replace(old_fail, new_fail, 1)
+
+# Use app-scoped external storage instead of /sdcard/FusionCore. This works without
+# MANAGE_EXTERNAL_STORAGE and keeps the game/runtime inside the SunDash process sandbox.
+source = source.replace(
+    "        super.onCreate(savedInstanceState);\n        setContentView(R.layout.activity_bootstrap);",
+    "        super.onCreate(savedInstanceState);\n        Utilities.init(this);\n        setContentView(R.layout.activity_bootstrap);",
+    1
+)
+if "Utilities.init(this);" not in source:
+    raise SystemExit("Could not initialize FusionCore app-scoped storage")
+source_path.write_text(source, encoding="utf-8")
+
+utilities_path = Path("android/app/src/fusioncore/java/dev/allofus/fusioncore/tools/Utilities.java")
+utilities = utilities_path.read_text(encoding="utf-8")
+old_storage = """    private static final String TAG = "FusionCore";
+
+    public static File getExternalFusionCoreDirectory(@Nullable String targetPackage, @Nullable String Folder) {
+        File fusionStorage = new File(Environment.getExternalStorageDirectory(), "FusionCore");
+        if (targetPackage != null) {
+            fusionStorage = new File(fusionStorage, targetPackage);
+        }
+        if(Folder != null){
+            fusionStorage = new File(fusionStorage, Folder);
+        }
+        if (!fusionStorage.exists()) {
+            fusionStorage.mkdirs();
+        }
+        return fusionStorage;
+    }"""
+new_storage = """    private static final String TAG = "FusionCore";
+    private static volatile File baseDir;
+
+    public static void init(Context context) {
+        if (baseDir != null) return;
+        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        File dir = app.getExternalFilesDir(null);
+        if (dir == null) {
+            Log.w(TAG, "External files dir unavailable, using internal files dir");
+            dir = app.getFilesDir();
+        }
+        baseDir = dir;
+        Log.i(TAG, "FusionCore storage directory: " + dir.getAbsolutePath());
+    }
+
+    public static File getExternalFusionCoreDirectory(@Nullable String targetPackage, @Nullable String Folder) {
+        File root = baseDir;
+        if (root == null) {
+            throw new IllegalStateException("Utilities.init(Context) was not called before using FusionCore storage");
+        }
+        File fusionStorage = root;
+        if (targetPackage != null) {
+            fusionStorage = new File(fusionStorage, targetPackage);
+        }
+        if (Folder != null) {
+            fusionStorage = new File(fusionStorage, Folder);
+        }
+        if (!fusionStorage.exists() && !fusionStorage.mkdirs()) {
+            throw new IllegalStateException("Could not create FusionCore directory: " + fusionStorage.getAbsolutePath());
+        }
+        return fusionStorage;
+    }"""
+if old_storage not in utilities:
+    raise SystemExit("Could not locate upstream FusionCore external storage implementation")
+utilities=utilities.replace(old_storage,new_storage,1)
+utilities_path.write_text(utilities,encoding="utf-8")
+print("FusionCore bootstrap diagnostics and app-scoped storage patch applied")

@@ -1,4 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+   >
+
     <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>
@@ -11,9 +14,11 @@
         android:roundIcon="@drawable/sundash_icon"
         android:label="SunDash"
         android:usesCleartextTraffic="false"
+        android:extractNativeLibs="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
         <activity
-            android:name=".MainActivity"
+            android:name="com.dash.sundash.MainActivity"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>
@@ -26,5 +31,40 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name="com.dash.sundash.FusionLaunchActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+        <activity
+            android:name="dev.allofus.fusioncore.BootstrapActivity"
+            android:theme="@style/Theme.Material3.Dark.NoActionBar"
+            android:screenOrientation="locked"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+            android:launchMode="singleTask"
+            android:exported="false" />
+
+        <activity
+            android:name="dev.allofus.fusioncore.GameSettingsActivity"
+            android:theme="@style/Theme.Material3.Dark.NoActionBar"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+            android:exported="false" />
+
+        <activity
+            android:name="dev.allofus.fusioncore.SecondaryStubActivity"
+            android:theme="@style/UnityThemeSelector"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+            android:hardwareAccelerated="true"
+            android:launchMode="standard"
+            android:exported="false" />
+
+        <activity
+            android:name="dev.allofus.fusioncore.StubActivity"
+            android:theme="@style/UnityThemeSelector"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+            android:hardwareAccelerated="true"
+            android:launchMode="singleTask"
+            android:exported="false" />
     </application>
 </manifest>

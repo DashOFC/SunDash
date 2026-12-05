@@ -1,0 +1,8 @@
+# Android build output
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+android/app/src/fusioncore/
+android/THIRD_PARTY_LICENSES/
