@@ -6,7 +6,7 @@ source = source_path.read_text(encoding="utf-8")
 if "import com.dash.sundash.SunDashModInstaller;" not in source:
     source = source.replace(
         "package dev.allofus.fusioncore;\n",
-        "package dev.allofus.fusioncore;\n\nimport com.dash.sundash.SunDashModInstaller;\n",
+        "package dev.allofus.fusioncore;\n\nimport com.dash.sundash.SunDashModInstaller;\nimport com.dash.sundash.SunDashDiagnostics;\n",
         1
     )
 
@@ -24,8 +24,10 @@ source = source.replace(old_class_error, new_class_error, 1)
 
 old_init = """            initializeFusion(config);
             runOnMainThread(() -> {"""
-new_init = """            initializeFusion(config);
+new_init = """            SunDashDiagnostics.mark(this, "fusion_runtime_initializing", "Calling initializeFusion");
+            initializeFusion(config);
             Log.i(TAG, "Fusion native runtime initialized successfully");
+            SunDashDiagnostics.mark(this, "fusion_runtime_initialized", "initializeFusion returned successfully");
             runOnMainThread(() -> {"""
 
 old_config_ready = """        Class<?> launcherClass;
@@ -40,6 +42,7 @@ new_config_ready = """        String selectedModsJson = getIntent().getStringExt
             );
             Log.i(TAG, "Prepared " + installedMods + " selected mod(s) in "
                     + new File(config.bepInExDirectory, "plugins").getAbsolutePath());
+            SunDashDiagnostics.mark(this, "fusion_mods_ready", "Prepared " + installedMods + " DLL(s)");
         } catch (Throwable t) {
             failAndFinish("Failed while installing selected SunDash mods.", t);
             return;
@@ -67,6 +70,7 @@ source = source.replace(old_launch, new_launch, 1)
 
 old_fail = """    private void failAndFinish(String message, Throwable error) {
         runOnMainThread(() -> {
+            SunDashDiagnostics.mark(this, "fusion_bootstrap_failed", message + (error == null ? "" : ": " + error));
             if (error != null) {
                 Log.e(TAG, message, error);
             } else {
