@@ -194,6 +194,28 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getInstalledAmongUsVersion() {
+            try {
+                android.content.pm.PackageInfo info = getPackageManager()
+                        .getPackageInfo("com.innersloth.spacemafia", 0);
+                return info.versionName == null ? "" : info.versionName;
+            } catch (Exception ignored) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public String getSunDashVersion() {
+            try {
+                android.content.pm.PackageInfo info = getPackageManager()
+                        .getPackageInfo(getPackageName(), 0);
+                return info.versionName == null ? "" : info.versionName;
+            } catch (Exception ignored) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
         public String openAmongUs(String selectedModsJson) {
             return startAmongUsWithMods(selectedModsJson);
         }
