@@ -162,7 +162,7 @@ public final class SunDashModInstaller {
 
     private static boolean isSafeDllName(String name) {
         if (name == null || name.isEmpty() || name.length() > 120) return false;
-        if (!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*\\.dll")) return false;
+        if (!name.matches("(?i)[A-Za-z0-9][A-Za-z0-9._-]*\\.dll")) return false;
         String lower = name.toLowerCase(Locale.ROOT);
         return lower.endsWith(".dll") && !lower.equals(".dll") && !name.contains("..");
     }
