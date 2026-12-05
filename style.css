@@ -143,3 +143,6 @@ footer .footer-credit b{font-size:inherit;color:var(--cyan)}
 .startup-contributor span{color:#ff9b35;font-weight:800}
 @media(max-width:620px){.sidebar>.discord-invite{margin:-5px 2px 12px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.startup-screen{transition:none}}
+
+/* Administração ao lado de Convidado no seletor de área */
+.switcher .mode-button{flex:1;width:50%;min-width:0;white-space:nowrap}.switcher .admin-mode-button{color:#b7c9df}.switcher .admin-mode-button:hover{background:#172b43;color:#eaf4ff}
