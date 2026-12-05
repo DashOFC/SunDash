@@ -267,6 +267,7 @@ public class MainActivity extends Activity {
             Intent launch = new Intent(MainActivity.this, FusionLaunchActivity.class);
             launch.putExtra(FusionLaunchActivity.EXTRA_SELECTED_MODS, selectedModsJson == null ? "[]" : selectedModsJson);
             startActivity(launch);
+            overridePendingTransition(R.anim.sundash_fade_in, R.anim.sundash_fade_out);
             SunDashDiagnostics.mark(this, "bootstrap_activity_started", "FusionLaunchActivity accepted launch request");
             return "loader_opened";
         } catch (Exception error) {
