@@ -60,6 +60,7 @@ public final class SunDashModInstaller {
     private SunDashModInstaller() {}
 
     public static int installSelectedMods(Context context, String payload, String bepInExDirectory, ProgressListener listener) throws Exception {
+        SunDashDiagnostics.mark(context, "mod_install_started", "Parsing selected mod list");
         List<ModFile> selected = parseSelectedMods(payload);
         if (bepInExDirectory == null || bepInExDirectory.trim().isEmpty()) {
             throw new IOException("O FusionCore não informou a pasta BepInEx.");
@@ -125,13 +126,14 @@ public final class SunDashModInstaller {
 
             preferences.edit().putStringSet(PREF_MANAGED_FILES, new HashSet<>(nextManaged)).apply();
             committed = true;
+            SunDashDiagnostics.mark(context, "mod_install_completed", "Installed " + selected.size() + " DLL(s) in " + pluginRoot.getAbsolutePath());
             report(listener, selected.isEmpty()
                     ? "Mods desativados removidos. Iniciando o jogo…"
                     : "DLLs instaladas na pasta BepInEx/plugins.");
             return selected.size();
         } finally {
             deleteRecursively(stage);
-            if (!committed) Log.w(TAG, "Plugin staging ended without committing the selected DLL set.");
+            if (!committed) { Log.w(TAG, "Plugin staging ended without committing the selected DLL set."); SunDashDiagnostics.mark(context, "mod_install_failed", "Installation did not commit; inspect FusionCore/SunDashMods logcat"); }
         }
     }
 
