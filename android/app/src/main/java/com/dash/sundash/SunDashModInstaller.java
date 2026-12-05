@@ -36,7 +36,6 @@ import javax.net.ssl.HttpsURLConnection;
  */
 public final class SunDashModInstaller {
     private static final String TAG = "SunDashMods";
-    private static final String GAME_PACKAGE = "com.innersloth.spacemafia";
     private static final String API = "https://sundash.vercel.app/api/mod-download?id=";
     private static final String PREFS = "sundash-mod-installer";
     private static final String PREF_MANAGED_FILES = "managed-files";
@@ -60,17 +59,20 @@ public final class SunDashModInstaller {
 
     private SunDashModInstaller() {}
 
-    public static int installSelectedMods(Context context, String payload, ProgressListener listener) throws Exception {
+    public static int installSelectedMods(Context context, String payload, String bepInExDirectory, ProgressListener listener) throws Exception {
         List<ModFile> selected = parseSelectedMods(payload);
-        File base = context.getExternalFilesDir(null);
-        if (base == null) base = context.getFilesDir();
-
-        File gameRoot = new File(base, GAME_PACKAGE);
-        File bepinexRoot = new File(gameRoot, "BepInEx");
+        if (bepInExDirectory == null || bepInExDirectory.trim().isEmpty()) {
+            throw new IOException("O FusionCore não informou a pasta BepInEx.");
+        }
+        File bepinexRoot = new File(bepInExDirectory);
+        if (!bepinexRoot.isDirectory() && !bepinexRoot.mkdirs()) {
+            throw new IOException("Não foi possível preparar a pasta BepInEx do FusionCore.");
+        }
         File pluginRoot = new File(bepinexRoot, "plugins");
         if (!pluginRoot.isDirectory() && !pluginRoot.mkdirs()) {
             throw new IOException("Não foi possível criar a pasta de plugins do BepInEx.");
         }
+        Log.i(TAG, "Installing selected plugins into " + pluginRoot.getAbsolutePath());
 
         SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Set<String> oldManaged = new HashSet<>(preferences.getStringSet(PREF_MANAGED_FILES, new HashSet<>()));
