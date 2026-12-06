@@ -32,6 +32,9 @@ public class MainActivity extends Activity {
     private String pendingAccountReturnUrl = "";
     private int sharedDeliveryAttempts = 0;
     private boolean updateCheckStarted = false;
+    private boolean updateRequired = false;
+    private String requiredVersion = "";
+    private String requiredApkUrl = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -159,20 +162,34 @@ public class MainActivity extends Activity {
 
     private void showSunDashUpdateDialog(String latestVersion, String apkUrl) {
         if (isFinishing() || isDestroyed()) return;
-        new AlertDialog.Builder(this)
-            .setTitle("Atualização disponível")
-            .setMessage("Uma nova versão do SunDash (" + latestVersion + ") está disponível!\n\nDeseja atualizar agora?")
-            .setCancelable(true)
-            .setPositiveButton("Atualizar agora", (dialog, which) -> {
+        updateRequired = true;
+        requiredVersion = latestVersion;
+        requiredApkUrl = apkUrl;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("Atualização obrigatória")
+            .setMessage("O SunDash " + latestVersion + " é necessário para continuar.\\n\\nInstale a atualização para voltar a usar o launcher. Você não precisa desinstalar a versão atual.")
+            .setCancelable(false)
+            .setPositiveButton("Baixar e instalar", (d, which) -> {
                 try {
-                    Intent download = new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl));
+                    Intent download = new Intent(Intent.ACTION_VIEW, Uri.parse(requiredApkUrl));
                     startActivity(download);
                 } catch (Exception ignored) {
-                    android.widget.Toast.makeText(this, "Não foi possível abrir o download.", android.widget.Toast.LENGTH_LONG).show();
+                    android.widget.Toast.makeText(this, "Não foi possível abrir o download. Tente novamente.", android.widget.Toast.LENGTH_LONG).show();
+                    web.postDelayed(() -> showSunDashUpdateDialog(requiredVersion, requiredApkUrl), 500);
                 }
             })
-            .setNegativeButton("Não quero atualizar ainda", (dialog, which) -> dialog.dismiss())
-            .show();
+            .setNegativeButton("Fechar aplicativo", (d, which) -> finish())
+            .create();
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (updateRequired && !isFinishing() && web != null) {
+            web.postDelayed(() -> showSunDashUpdateDialog(requiredVersion, requiredApkUrl), 350);
+        }
     }
 
     private void updateAccountToolbar(String url) {
