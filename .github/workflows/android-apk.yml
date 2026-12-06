@@ -102,6 +102,16 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Prevent an older build from replacing the latest APK
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git fetch origin main
+          CURRENT_MAIN="$(git rev-parse origin/main)"
+          if [ "$CURRENT_MAIN" != "$GITHUB_SHA" ]; then
+            echo "This build is stale ($GITHUB_SHA); current main is $CURRENT_MAIN. Skipping release publication."
+            exit 1
+          fi
+
       - name: Publish latest APK release
         if: github.ref == 'refs/heads/feature/fusioncore-android-loader' || (github.ref == 'refs/heads/main' && hashFiles('android/app/src/main/java/com/dash/sundash/FusionLaunchActivity.java') != '')
         uses: softprops/action-gh-release@v2
