@@ -91,8 +91,41 @@
     }
   }
 
+  async function mustBlockLaunchForUpdate() {
+    const bridge = window.SunDashNative;
+    if (!bridge || typeof bridge.getInstalledAmongUsVersion !== "function" || typeof bridge.getSunDashVersion !== "function") return false;
+    try {
+      const response = await fetch("/version.json?check=" + Date.now(), {cache:"no-store"});
+      if (!response.ok) throw new Error("version metadata unavailable");
+      const versions = await response.json();
+      const installedLauncher = bridge.getSunDashVersion();
+      const installedGame = bridge.getInstalledAmongUsVersion();
+      const cmpLauncher = compareVersions(installedLauncher, versions.version);
+      const cmpGame = compareVersions(installedGame, versions.amongUsLatestVersion);
+      const cmpSupported = compareVersions(installedGame, versions.amongUsSupportedVersion);
+      const cmpSupportedLatest = compareVersions(versions.amongUsSupportedVersion, versions.amongUsLatestVersion);
+      if (cmpLauncher === null) throw new Error("launcher version unavailable");
+      if (cmpLauncher < 0) {
+        state.updateRequired = {kind:"launcher",installed:installedLauncher,required:versions.version,url:versions.apkUrl};
+      } else if (cmpGame === null || cmpSupported === null || cmpSupportedLatest === null) {
+        throw new Error("game version unavailable");
+      } else if (cmpGame < 0) {
+        state.updateRequired = {kind:"game",installed:installedGame,required:versions.amongUsLatestVersion};
+      } else if (cmpGame > 0 || cmpSupported > 0 || cmpSupportedLatest < 0) {
+        state.updateRequired = {kind:"unsupported",installed:installedGame,required:versions.amongUsSupportedVersion};
+      } else {
+        state.updateRequired = null;
+      }
+      if (state.updateRequired) showUpdateRequired();
+      return Boolean(state.updateRequired);
+    } catch (_) {
+      notify("Não foi possível verificar a versão. Conecte-se à internet antes de iniciar o jogo.");
+      return true;
+    }
+  }
+
   async function launchSelectedGame() {
-    if (state.updateRequired) { showUpdateRequired(); notify("Atualize o SunDash ou o Among Us antes de jogar."); return; }
+    if (await mustBlockLaunchForUpdate() || state.updateRequired) { showUpdateRequired(); notify("Atualize o SunDash ou o Among Us antes de jogar."); return; }
     const bridge = window.SunDashNative;
     if (!bridge || typeof bridge.openAmongUs !== "function") { notify("Para abrir o Among Us, use o APK SunDash no Android."); return; }
     if (!state.modsLoaded) { notify("O catálogo ainda está carregando. Aguarde e toque em Abrir Among Us novamente."); loadMods(); return; }
@@ -208,7 +241,7 @@
   function home() {
     return `<section class="hero"><p class="eyebrow">SUA COMUNIDADE, SEU ESPAÇO</p><h2>Bem-vindo ao <span class="cyan">SunDash</span> ☀</h2><p>Um espaço para descobrir novidades, acompanhar mods e compartilhar ideias com a comunidade. O projeto está começando — fique por perto!</p><div class="hero-actions"><button class="button-primary" data-go="Mods">Explorar mods <span aria-hidden="true">→</span></button><button class="button-secondary" data-go="Sugestões">Enviar sugestão</button><a class="button-secondary site-download-cta" href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk" style="text-decoration:none">⬇ Baixar APK</a></div></section>
     <div class="section-heading"><div><h2>Seu painel</h2><p>Um resumo rápido da comunidade SunDash.</p></div></div>
-    <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong>1.2.9</strong><span>Versão do SunDash</span></article></div>
+    <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong>1.3.0</strong><span>Versão do SunDash</span></article></div>
     <section class="panel"><h3>Novidades</h3><p>Estamos preparando o espaço para receber os primeiros mods e ideias da comunidade. Use a aba <b>Mods</b> para acompanhar as publicações e <b>Sugestões</b> para mandar sua ideia.</p></section>`;
   }
   function isModActive(id) { return state.activeMods.includes(id); }
@@ -523,7 +556,7 @@
     if(toggle){toggleMod(toggle.getAttribute("data-mod-toggle"));return;}
     const launch=event.target.closest("#launch-among-us");
     if(launch){
-      if (state.updateRequired) { showUpdateRequired(); notify("Atualize o SunDash ou o Among Us antes de jogar."); return; }
+      if (await mustBlockLaunchForUpdate() || state.updateRequired) { showUpdateRequired(); notify("Atualize o SunDash ou o Among Us antes de jogar."); return; }
       const status=document.querySelector("#launch-status");
       launch.disabled=true;launch.textContent="Abrindo Among Us…";
       try{
