@@ -704,5 +704,18 @@
   applyTheme(localStorage.getItem("sundash-theme") || "dark");
   render();
   checkRequiredUpdates();
+  // Recheck after returning to the launcher (for example, after installing an APK update).
+  let updateRecheckPending = false;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !window.SunDashNative || updateRecheckPending) return;
+    updateRecheckPending = true;
+    window.setTimeout(() => {
+      updateRecheckPending = false;
+      if (!document.getElementById("required-update-overlay")) checkRequiredUpdates();
+    }, 700);
+  });
+  window.addEventListener("pageshow", () => {
+    if (window.SunDashNative && !document.getElementById("required-update-overlay")) checkRequiredUpdates();
+  });
   loadMods();
 })();
