@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private LinearLayout accountToolbar;
     private String pendingSharedUrl = "";
+    private String pendingAccountReturnUrl = "";
     private int sharedDeliveryAttempts = 0;
     private boolean updateCheckStarted = false;
 
@@ -83,6 +84,7 @@ public class MainActivity extends Activity {
                 updateAccountToolbar(url);
                 deliverSharedUrl();
                 deliverAccountReturnUrl(url);
+                deliverPendingAccountReturnUrl();
                 checkForSunDashUpdateAfterSplash();
             }
         });
@@ -217,8 +219,8 @@ public class MainActivity extends Activity {
         return "";
     }
 
-    // Captura o retorno oficial da Innersloth dentro do próprio WebView.
-    // O token é encaminhado apenas em memória para validação no launcher e nunca é persistido.
+    // Detecta o retorno oficial dentro do WebView e volta ao painel automaticamente.
+    // O link fica somente em memória; credenciais e tokens não são persistidos.
     private void deliverAccountReturnUrl(String url) {
         if (url == null || web == null) return;
         Uri uri = Uri.parse(url);
@@ -226,10 +228,20 @@ public class MainActivity extends Activity {
         String path = uri.getPath() == null ? "" : uri.getPath();
         if (!ACCOUNT_HOST.equals(host) || !path.startsWith("/account-management")) return;
         if (uri.getQueryParameter("token") == null || uri.getQueryParameter("store") == null) return;
-        String quoted = JSONObject.quote(url);
+        pendingAccountReturnUrl = url;
+        web.loadUrl(HOME);
+    }
+
+    private void deliverPendingAccountReturnUrl() {
+        if (web == null || pendingAccountReturnUrl.isEmpty() || !isSunDashPage()) return;
+        final String returnedUrl = pendingAccountReturnUrl;
+        final String quoted = JSONObject.quote(returnedUrl);
         web.evaluateJavascript(
             "(function(){if(typeof window.SunDashReceiveSharedUrl==='function'){window.SunDashReceiveSharedUrl(" + quoted + ");return true;}return false;})()",
-            value -> { /* O app web valida o retorno; nenhum token é gravado pelo Android. */ }
+            value -> {
+                if ("true".equals(value)) pendingAccountReturnUrl = "";
+                else web.postDelayed(this::deliverPendingAccountReturnUrl, 300);
+            }
         );
     }
 
