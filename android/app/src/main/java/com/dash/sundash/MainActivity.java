@@ -184,11 +184,33 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
+    private boolean isInstalledVersionAtLeast(String targetVersion) {
+        try {
+            String installed = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return compareVersions(installed, targetVersion) >= 0;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        // Android may keep this Activity alive while the package installer replaces the APK.
+        // Re-read the installed package version before showing the mandatory dialog again.
+        if (updateRequired && isInstalledVersionAtLeast(requiredVersion)) {
+            updateRequired = false;
+            requiredVersion = "";
+            requiredApkUrl = "";
+            updateCheckStarted = false;
+            return;
+        }
         if (updateRequired && !isFinishing() && web != null) {
-            web.postDelayed(() -> showSunDashUpdateDialog(requiredVersion, requiredApkUrl), 350);
+            web.postDelayed(() -> {
+                if (updateRequired && !isInstalledVersionAtLeast(requiredVersion)) {
+                    showSunDashUpdateDialog(requiredVersion, requiredApkUrl);
+                }
+            }, 350);
         }
     }
 
