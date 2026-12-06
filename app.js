@@ -456,7 +456,17 @@
 
   function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function render() {
-    renderNav(); title.textContent = state.tab; kicker.textContent = state.area === "guest" ? "BEM-VINDO AO SUNDASH" : "GERENCIAMENTO DA COMUNIDADE";
+    renderNav();
+    const inAdminPanel = state.area === "host" && adminAuthenticated;
+    document.querySelectorAll("[data-area]").forEach(button => button.classList.toggle("active", !inAdminPanel && button.dataset.area === "guest"));
+    const adminAreaButton = $("#admin-login");
+    if (adminAreaButton) {
+      adminAreaButton.classList.toggle("active", inAdminPanel);
+      adminAreaButton.setAttribute("aria-pressed", String(inAdminPanel));
+      adminAreaButton.textContent = inAdminPanel ? "Painel de administração" : "Administração";
+    }
+    kicker.textContent = inAdminPanel ? "PAINEL DE ADMINISTRAÇÃO" : "BEM-VINDO AO SUNDASH";
+    title.textContent = state.tab;
     const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics};
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.go === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.go); }));
