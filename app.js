@@ -67,11 +67,16 @@
 
   async function checkRequiredUpdates() {
     const bridge = window.SunDashNative;
-    if (!bridge || typeof bridge.getInstalledAmongUsVersion !== "function" || typeof bridge.getSunDashVersion !== "function") return;
+    if (!bridge) return;
     try {
       const response = await fetch("/version.json?check=" + Date.now(), {cache:"no-store"});
       if (!response.ok) return;
       const versions = await response.json();
+      if (typeof bridge.getInstalledAmongUsVersion !== "function" || typeof bridge.getSunDashVersion !== "function") {
+        state.updateRequired = {kind:"launcher",installed:"antiga",required:versions.version,url:versions.apkUrl};
+        showUpdateRequired();
+        return;
+      }
       const installedGame = bridge.getInstalledAmongUsVersion();
       const installedLauncher = bridge.getSunDashVersion();
       const cmpGame = compareVersions(installedGame, versions.amongUsLatestVersion);
@@ -93,11 +98,16 @@
 
   async function mustBlockLaunchForUpdate() {
     const bridge = window.SunDashNative;
-    if (!bridge || typeof bridge.getInstalledAmongUsVersion !== "function" || typeof bridge.getSunDashVersion !== "function") return false;
+    if (!bridge) return false;
     try {
       const response = await fetch("/version.json?check=" + Date.now(), {cache:"no-store"});
       if (!response.ok) throw new Error("version metadata unavailable");
       const versions = await response.json();
+      if (typeof bridge.getInstalledAmongUsVersion !== "function" || typeof bridge.getSunDashVersion !== "function") {
+        state.updateRequired = {kind:"launcher",installed:"antiga",required:versions.version,url:versions.apkUrl};
+        showUpdateRequired();
+        return true;
+      }
       const installedLauncher = bridge.getSunDashVersion();
       const installedGame = bridge.getInstalledAmongUsVersion();
       const cmpLauncher = compareVersions(installedLauncher, versions.version);
