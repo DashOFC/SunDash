@@ -1,6 +1,6 @@
 (() => {
   if (window.SunDashNative || document.documentElement.classList.contains("native-app")) return;
-  const CURRENT_VERSION = "1.3.1";
+  const CURRENT_VERSION = "1.3.2";
   const RELEASE_APK = "https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk";
   fetch("/version.json?check=" + Date.now(), { cache: "no-store" })
     .then(r => { if (!r.ok) throw new Error("version unavailable"); return r.json(); })
@@ -12,9 +12,13 @@
       };
       if(compare(info.version,CURRENT_VERSION)>0){
         const bar=document.getElementById("update-notice");
-        document.getElementById("update-copy").textContent="SunDash "+info.version+" está disponível. Atualize para continuar usando a versão mais recente.";
-        document.getElementById("update-download").href=info.apkUrl||RELEASE_APK;
-        bar.hidden=false;
+        const copy=document.getElementById("update-copy");
+        const link=document.getElementById("update-download");
+        if(bar && copy && link){
+          copy.textContent="SunDash "+info.version+" está disponível. Atualize para continuar usando a versão mais recente.";
+          link.href=info.apkUrl||RELEASE_APK;
+          bar.hidden=false;
+        }
       }
     }).catch(()=>{});
 })();
