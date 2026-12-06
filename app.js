@@ -166,18 +166,22 @@
         <div class="account-step"><span>3</span><p>Escolha “Link Google Play” e confirme a união das contas no site oficial.</p></div>
         <div class="account-step"><span>4</span><p>Volte ao SunDash. Ao confirmar, o launcher abre o Among Us pelo FusionCore.</p></div>
       </div>
-      <a href="https://accounts.innersloth.com/account-management?store=google" style="display:block;margin-top:18px;padding:13px;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px">Abrir Account Management ↗</a>
-      <label for="account-return-url" style="display:block;text-align:left;margin:18px 0 7px;font-size:12px;color:#d8eaff;font-weight:700">URL de retorno compartilhada (opcional)</label>
-      <textarea id="account-return-url" rows="2" autocomplete="off" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=google&token=..." style="box-sizing:border-box;width:100%;resize:vertical;padding:12px;border-radius:9px;border:1px solid #34516e;background:#081321;color:#edf4ff;font:12px monospace"></textarea>
-      <button id="account-submit-url" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#55d9ed;color:#06121f;font-weight:800;cursor:pointer">Confirmar retorno e abrir Among Us</button>
+      <button id="account-open-management" type="button" style="display:block;width:100%;margin-top:18px;padding:13px;border:0;border-radius:9px;background:linear-gradient(110deg,#52def1,#45a9e9);color:#06121f;text-decoration:none;font-weight:800;font-size:13px;cursor:pointer">Entrar com Google Play ↗</button>
+      <input id="account-return-url" type="hidden">
+      <button id="account-submit-url" type="button" hidden></button>
       <button id="account-launch-game" type="button" style="width:100%;margin-top:8px;padding:12px;border:1px solid #55d9ed;border-radius:9px;background:transparent;color:#eafaff;font-weight:800;cursor:pointer">Já terminei a vinculação · Abrir Among Us</button>
       <button id="account-skip" type="button" class="account-skip-button">Continuar sem conectar</button>
-      <p id="account-link-status" role="status" style="min-height:18px;font-size:11px;color:#9fb2ca;line-height:1.5;margin:12px 0 0">O SunDash não recebe nem armazena sua senha. A conta usada no jogo é a conta da plataforma ativa no Android; confira o indicador de login dentro do Among Us.</p>
+      <p id="account-link-status" role="status" style="min-height:18px;font-size:11px;color:#9fb2ca;line-height:1.5;margin:12px 0 0">O acesso à página oficial acontece dentro do SunDash. Quando a Innersloth retornar o link de confirmação, o launcher o detectará automaticamente. Sua senha e o token de retorno não serão salvos.</p>
       <p style="font-size:10px;color:#8193ad;line-height:1.5;margin:12px 0 0">A vinculação é concluída exclusivamente pela Innersloth. O SunDash abre o jogo depois que você retorna; ele não autentica nem força uma conta dentro do Among Us.</p>
     </section>`;
     document.body.appendChild(gate);
     const status = gate.querySelector("#account-link-status");
     if (pendingSharedUrl) { const shared=pendingSharedUrl; pendingSharedUrl=""; gate.querySelector("#account-return-url").value=shared; setTimeout(() => gate.querySelector("#account-submit-url").click(), 0); }
+    gate.querySelector("#account-open-management").addEventListener("click", () => {
+      const native = window.SunDashNative;
+      if (native && typeof native.openInnerslothAccounts === "function") native.openInnerslothAccounts();
+      else window.location.href = "https://accounts.innersloth.com/account-management?store=google";
+    });
     gate.querySelector("#account-skip").addEventListener("click", () => { accountAcknowledged=true; sessionStorage.setItem("sundash-account-deferred","1"); gate.remove(); render(); });
     gate.querySelector("#account-launch-game").addEventListener("click", () => { accountAcknowledged=true; localStorage.setItem("sundash-account-link-ack-v2","1"); localStorage.setItem("sundash-account-link-received-at",new Date().toISOString()); gate.remove(); render(); launchSelectedGame(); });
     gate.querySelector("#account-submit-url").addEventListener("click", () => {
