@@ -52,11 +52,6 @@ public class MainActivity extends Activity {
         backToSunDash.setAllCaps(false);
         accountToolbar.addView(backToSunDash, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
-        Button shareLink = new Button(this);
-        shareLink.setText("Compartilhar link");
-        shareLink.setAllCaps(false);
-        accountToolbar.addView(shareLink, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
@@ -87,12 +82,12 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 updateAccountToolbar(url);
                 deliverSharedUrl();
+                deliverAccountReturnUrl(url);
                 checkForSunDashUpdateAfterSplash();
             }
         });
 
         backToSunDash.setOnClickListener(v -> returnToSunDash());
-        shareLink.setOnClickListener(v -> shareCurrentAccountUrl());
 
         root.addView(accountToolbar, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -203,15 +198,6 @@ public class MainActivity extends Activity {
         web.loadUrl(HOME);
     }
 
-    private void shareCurrentAccountUrl() {
-        String url = web == null ? null : web.getUrl();
-        if (url == null || !ACCOUNT_HOST.equals(Uri.parse(url).getHost())) return;
-        Intent share = new Intent(Intent.ACTION_SEND);
-        share.setType("text/plain");
-        share.putExtra(Intent.EXTRA_TEXT, url);
-        startActivity(Intent.createChooser(share, "Compartilhar link com SunDash"));
-    }
-
     private String readSharedUrl(Intent intent) {
         if (intent == null) return "";
         String action = intent.getAction();
@@ -229,6 +215,22 @@ public class MainActivity extends Activity {
             return data == null ? "" : data.toString();
         }
         return "";
+    }
+
+    // Captura o retorno oficial da Innersloth dentro do próprio WebView.
+    // O token é encaminhado apenas em memória para validação no launcher e nunca é persistido.
+    private void deliverAccountReturnUrl(String url) {
+        if (url == null || web == null) return;
+        Uri uri = Uri.parse(url);
+        String host = uri.getHost() == null ? "" : uri.getHost();
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        if (!ACCOUNT_HOST.equals(host) || !path.startsWith("/account-management")) return;
+        if (uri.getQueryParameter("token") == null || uri.getQueryParameter("store") == null) return;
+        String quoted = JSONObject.quote(url);
+        web.evaluateJavascript(
+            "(function(){if(typeof window.SunDashReceiveSharedUrl==='function'){window.SunDashReceiveSharedUrl(" + quoted + ");return true;}return false;})()",
+            value -> { /* O app web valida o retorno; nenhum token é gravado pelo Android. */ }
+        );
     }
 
     private void deliverSharedUrl() {
@@ -317,7 +319,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openInnerslothAccounts() {
-            runOnUiThread(() -> { if (web != null) web.loadUrl("https://accounts.innersloth.com/"); });
+            runOnUiThread(() -> { if (web != null) web.loadUrl("https://accounts.innersloth.com/account-management?store=google"); });
         }
 
         @JavascriptInterface
