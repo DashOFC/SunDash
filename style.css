@@ -146,3 +146,44 @@ footer .footer-credit b{font-size:inherit;color:var(--cyan)}
 
 /* Administração ao lado de Convidado no seletor de área */
 .switcher .mode-button{flex:1;width:50%;min-width:0;white-space:nowrap}.switcher .admin-mode-button{color:#b7c9df}.switcher .admin-mode-button:hover{background:#172b43;color:#eaf4ff}
+
+
+/* SunDash APK shell: compact app header and persistent bottom navigation */
+html.native-app,html.native-app body{min-height:100%;overscroll-behavior-y:contain}
+html.native-app body{background:#080d1b}
+html.native-app #app{display:block;min-height:100dvh;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+html.native-app .sidebar{position:relative;width:100%;min-height:0;height:auto;padding:16px 18px 12px;border:0;border-bottom:1px solid #1b3550;background:linear-gradient(180deg,#10233b 0%,#0b1526 100%);box-shadow:0 8px 28px #0002}
+html.native-app .brand{padding:0 2px 12px;gap:11px}
+html.native-app .brand-logo{width:40px;height:40px;border-radius:13px}
+html.native-app .brand strong{font-size:22px}
+html.native-app .sidebar>.discord-invite{margin:0 2px 12px;font-size:10px}
+html.native-app .area-label,html.native-app .nav-label,html.native-app .sidebar-bottom{display:none}
+html.native-app .switcher{max-width:100%;padding:3px;border-radius:13px;background:#0a1729;border-color:#263c58}
+html.native-app .mode-button{padding:9px 10px;border-radius:10px;font-size:11px}
+html.native-app .navigation{position:fixed;z-index:9000;left:0;right:0;bottom:0;display:flex;justify-content:space-around;gap:2px;margin:0;padding:8px 5px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #29415e;background:rgba(9,19,34,.97);backdrop-filter:blur(18px);box-shadow:0 -10px 32px #0004}
+html.native-app .nav-button{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:7px 2px;border:0;border-radius:11px;color:#8fa4bf;font-size:9px;line-height:1.15;text-align:center}
+html.native-app .nav-button .nav-icon{width:auto;font-size:19px;line-height:1}
+html.native-app .nav-button.active{background:#15334d;color:#65e0f1;box-shadow:inset 0 0 0 1px #28546d}
+html.native-app .main{width:100%;max-width:none;min-height:0;padding:20px 17px 18px}
+html.native-app .topbar{padding-bottom:15px;border-color:#1b3550}
+html.native-app .topbar h1{font-size:25px}
+html.native-app .top-actions{gap:8px}
+html.native-app .status-pill{padding:7px 9px;font-size:9px}
+html.native-app .avatar{width:34px;height:34px}
+html.native-app .content{padding:19px 0 12px}
+html.native-app .hero{padding:23px 19px;border-radius:20px;box-shadow:0 12px 30px #0002}
+html.native-app .hero h2{font-size:25px;line-height:1.2}
+html.native-app .hero p{font-size:13px}
+html.native-app .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html.native-app .stat-card,html.native-app .panel,html.native-app .mod-card{border-radius:16px;padding:16px}
+html.native-app footer{padding-top:13px}
+html.native-app .toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+html.native-app[data-theme="light"] body,html.native-app body[data-theme="light"]{background:#f1f5fa}
+html.native-app body[data-theme="light"] .sidebar{background:linear-gradient(180deg,#fff,#f1f6fb);border-color:#d9e3ee}
+html.native-app body[data-theme="light"] .navigation{background:rgba(255,255,255,.97);border-color:#d4e0ec;box-shadow:0 -8px 28px #253d5618}
+html.native-app body[data-theme="light"] .nav-button{color:#667991}
+html.native-app body[data-theme="light"] .nav-button.active{background:#e0f4f8;color:#087f9d}
+html.native-app body[data-theme="light"] .switcher{background:#e9f0f7;border-color:#d4e0ec}
+html.native-app body[data-theme="light"] .mode-button{color:#60728a}
+html.native-app body[data-theme="light"] .mode-button.active{background:#d7edf4;color:#087f9d}
+@media(max-width:390px){html.native-app .main{padding-left:14px;padding-right:14px}html.native-app .grid{grid-template-columns:1fr}html.native-app .nav-button{font-size:8px}}
