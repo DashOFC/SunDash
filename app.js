@@ -1,7 +1,11 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const state = { area: "guest", tab: "Início", suggestionMode: null, updateRequired: null, updateOverlayOpen: false, suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, modsError: "", modsWarning: 0, desktopDetectedSource: null, desktopDetectionLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
-  if (window.SunDashDesktop) document.documentElement.classList.add("desktop-app");
+  if (window.SunDashDesktop) {
+    document.documentElement.classList.add("desktop-app");
+    const desktopVersionLabel = document.querySelector("#sundash-version-label");
+    if (desktopVersionLabel) desktopVersionLabel.textContent = "v1.0.7 · Feito por Dash";
+  }
   const guestTabs = window.SunDashNative || window.SunDashDesktop ? ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"] : ["Início", "Download", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
   const icons = {"Início":"⌂","Download":"⬇","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦","Diagnósticos":"⌕"};
