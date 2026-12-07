@@ -983,7 +983,7 @@
       overlay.querySelector(".admin-login-close").addEventListener("click",()=>finish(null));
       overlay.addEventListener("click",e=>{if(e.target===overlay)finish(null);});
       overlay.querySelector(".admin-password-toggle").addEventListener("click",e=>{const visible=input.type==="password";input.type=visible?"text":"password";e.currentTarget.textContent=visible?"Ocultar":"Mostrar";});
-      const submit=()=>{if(!input.value){input.focus();input.classList.add("invalid");return;}finish(input.value);};
+      const submit=()=>{if(!input.value){input.focus();input.classList.add("invalid");return;}finish({password:input.value,identity});};
       overlay.querySelector(".admin-login-submit").addEventListener("click",submit);
       input.addEventListener("keydown",e=>{if(e.key==="Enter")submit();if(e.key==="Escape")finish(null);});
       input.addEventListener("input",()=>input.classList.remove("invalid"));
