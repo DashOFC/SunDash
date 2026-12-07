@@ -336,6 +336,20 @@ class GameManager {
     }
     return this.launchDetectedGame(game, "Among Us será iniciado sem mods selecionados.");
   }
+  async stopAmongUs() {
+    if (process.platform !== "win32") return { status: "unsupported", message: "Parar o processo do jogo está disponível no Windows." };
+    const names = ["Among Us.exe", "AmongUs.exe"];
+    let stopped = false;
+    for (const name of names) {
+      const result = spawnSync("taskkill", ["/F", "/IM", name, "/T"], {
+        encoding: "utf8", timeout: 12000, windowsHide: true
+      });
+      if (result.status === 0) stopped = true;
+    }
+    return stopped
+      ? { status: "stopped", message: "O processo do Among Us foi encerrado." }
+      : { status: "not-running", message: "O processo do Among Us não foi encontrado em execução." };
+  }
   async launchDetectedGame(game, message) {
     if (game.source === "steam" && game.steamExe && exists(game.steamExe)) {
       const child = spawn(game.steamExe, ["-applaunch", GAME_APP_ID], { detached: true, stdio: "ignore", cwd: path.dirname(game.steamExe), windowsHide: false });
