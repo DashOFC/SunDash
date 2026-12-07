@@ -397,7 +397,7 @@
     const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => {
       const replies = Array.isArray(s.replies) ? s.replies : [];
       return `<article class="list-item suggestion-card"><span class="tag">SUGESTÃO DA COMUNIDADE</span><strong>${escapeHtml(s.name || "Visitante")}</strong><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small>
-        ${replies.length ? `<div class="suggestion-replies">${replies.map(reply => `<div class="suggestion-reply ${reply.role === "host" ? "host-reply" : "admin-reply"}"><strong>${reply.role === "host" ? "✦ HOST RESPONDEU" : "✦ ADMINISTRADOR RESPONDEU"}</strong><p>${escapeHtml(reply.text)}</p><small>${reply.createdAt ? new Date(reply.createdAt).toLocaleString("pt-BR") : ""}</small></div>`).join("")}</div>` : ""}
+        ${replies.length ? `<div class="suggestion-replies">${replies.map(reply => `<div class="suggestion-reply ${reply.role === "host" ? "host-reply" : "admin-reply"}"><strong>${reply.role === "host" ? "✦ HOST RESPONDEU" : "✦ ADMINISTRADOR RESPONDEU"}</strong><p>${escapeHtml(reply.text)}</p><small>${reply.createdAt ? new Date(reply.createdAt).toLocaleString("pt-BR") : ""}</small>${canReply && (userRole === "host" || (userRole === "admin" && reply.role === "admin")) ? `<button class="button-secondary suggestion-delete-reply" type="button" data-delete-reply="${escapeHtml(s.id)}" data-reply-id="${escapeHtml(reply.id)}">Apagar resposta</button>` : ""}</div>`).join("")}</div>` : ""}
         ${canReply ? `<button class="button-secondary suggestion-reply-open" type="button" data-reply-suggestion="${escapeHtml(s.id)}">↩ Responder</button><form class="suggestion-reply-form" data-reply-form="${escapeHtml(s.id)}" hidden><label>Resposta como ${userRole === "host" ? "HOST" : "ADMINISTRADOR"}</label><textarea name="message" maxlength="1200" minlength="2" required placeholder="Escreva uma resposta para esta ideia..."></textarea><div class="suggestion-reply-actions"><button class="button-primary" type="submit">Publicar resposta</button><button class="button-secondary" type="button" data-cancel-reply>Cancelar</button></div></form>` : ""}
         ${allowDelete ? `<button class="button-secondary suggestion-delete" type="button" data-delete-suggestion="${escapeHtml(s.id)}">Apagar mensagem</button>` : ""}
       </article>`;
@@ -669,6 +669,25 @@
       } catch (error) {
         deleteDiagnostic.disabled = false; deleteDiagnostic.textContent = "Apagar";
         notify(error.message || "Falha ao apagar relatório.");
+      }
+      return;
+    }
+    const deleteReplyButton = event.target.closest("[data-delete-reply]");
+    if (deleteReplyButton) {
+      if (!adminAuthenticated || !["admin","host"].includes(userRole)) { notify("Apenas Host e Administrador podem apagar respostas."); return; }
+      const id = deleteReplyButton.dataset.deleteReply;
+      const replyId = deleteReplyButton.dataset.replyId;
+      if (!id || !replyId || !confirm("Apagar esta resposta oficial?")) return;
+      deleteReplyButton.disabled = true; deleteReplyButton.textContent = "Apagando…";
+      try {
+        const response = await fetch("/api/suggestions", {method:"DELETE",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"deleteReply",id,replyId})});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Não foi possível apagar a resposta.");
+        state.suggestions = state.suggestions.map(item => item.id === data.suggestion.id ? data.suggestion : item);
+        render(); notify("Resposta apagada.");
+      } catch(error) {
+        deleteReplyButton.disabled = false; deleteReplyButton.textContent = "Apagar resposta";
+        notify(error.message || "Falha ao apagar resposta.");
       }
       return;
     }
