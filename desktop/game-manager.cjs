@@ -280,7 +280,7 @@ class GameManager {
     const selected = safeJson(payload || "[]", []);
     if (Array.isArray(selected) && selected.length) {
       if (!game.canInstallMods) return { status: "protected", message: "Esta cópia do Among Us está em uma pasta protegida. O SunDash detectou o jogo, mas não pode instalar BepInEx ou plugins sem acesso de escrita." };
-      if (!this.getLoaderStatusFor(game).ready) await this.installBepInEx();
+      if (!this.getLoaderStatusFor(game).ready) return { status: "loader-package-required", source: game.source, message: "O Among Us foi detectado, mas o pacote BepInEx Windows ainda não foi integrado. Envie o ZIP BepInEx IL2CPP x64 para o SunDash antes de instalar os mods. O jogo não será alterado." };
       const modResult = await this.installSelectedMods(game, JSON.stringify(selected));
       return this.launchDetectedGame(game, modResult.message);
     }
