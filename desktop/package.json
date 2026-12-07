@@ -1,6 +1,6 @@
 {
   "name": "sundash-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "SunDash desktop launcher for Windows 10 and Windows 11",
   "main": "main.cjs",
   "private": true,
@@ -9,7 +9,8 @@
     "dist": "electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
-    "electron-updater": "^6.6.2"
+    "electron-updater": "^6.6.2",
+    "extract-zip": "^2.0.1"
   },
   "devDependencies": {
     "electron": "^39.0.0",
@@ -24,6 +25,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "game-manager.cjs",
       "package.json"
     ],
     "win": {
