@@ -463,7 +463,9 @@
     document.querySelectorAll("[data-area]").forEach(button => button.classList.toggle("active", !inAdminPanel && button.dataset.area === "guest"));
     const adminAreaButton = $("#admin-login");
     if (adminAreaButton) {
-      adminAreaButton.classList.toggle("active", inAdminPanel);
+      adminAreaButton.classList.toggle("active", inAdminPanel && !isHost);
+      const hostAreaButton = $("#host-login");
+      if (hostAreaButton) hostAreaButton.classList.toggle("active", inAdminPanel && isHost);
       adminAreaButton.setAttribute("aria-pressed", String(inAdminPanel));
       adminAreaButton.textContent = inAdminPanel ? (isHost ? "Painel do Host" : "Painel do Administrador") : "Administração";
     }
