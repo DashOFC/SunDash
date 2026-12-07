@@ -777,7 +777,7 @@
       }
     }
   });
-  document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area!=="guest" && !adminAuthenticated) return; state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
+  document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area!=="guest" && !adminAuthenticated) return; if(adminAuthenticated && userRole==="admin" && btn.dataset.area==="guest"){notify("O Administrador precisa encerrar a sessão para sair do painel.");return;} state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
   function showAdminLogin(role) {
     return new Promise(resolve => {
       const overlay = document.createElement("div");
@@ -827,6 +827,7 @@
       if (!response.ok) throw new Error("Senha incorreta");
       adminAuthenticated = true;
       userRole = role;
+      document.querySelectorAll('[data-area="guest"]').forEach(button => { button.disabled = role === "admin"; button.setAttribute("aria-disabled", String(role === "admin")); });
       state.area = role;
       state.tab = "Visão geral";
       state.suggestionsLoaded = false;
@@ -861,6 +862,7 @@
     } finally {
       adminAuthenticated = false;
       userRole = "guest";
+      document.querySelectorAll('[data-area="guest"]').forEach(button => { button.disabled = false; button.setAttribute("aria-disabled", "false"); });
       state.area = "guest";
       state.tab = "Início";
       const options = document.querySelector("#role-switch-options");
