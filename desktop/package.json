@@ -1,6 +1,6 @@
 {
   "name": "sundash-desktop",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "SunDash desktop launcher for Windows 10 and Windows 11",
   "main": "main.cjs",
   "private": true,
