@@ -29,7 +29,7 @@ public final class SunDashDiagnostics {
 
     public static String buildReport(Context context) {
         StringBuilder out = new StringBuilder();
-        out.append("SUNDASH DIAGNOSTIC REPORT · SCHEMA 1.2.8\n");
+        out.append("SUNDASH DIAGNOSTIC REPORT · SCHEMA 1.2.9\n");
         out.append("Generated: ").append(new java.util.Date()).append('\n');
         out.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         out.append("ABI: ").append(Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown").append('\n');
