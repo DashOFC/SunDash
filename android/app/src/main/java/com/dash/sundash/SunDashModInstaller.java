@@ -181,6 +181,19 @@ public final class SunDashModInstaller {
             String id = item.optString("id", "").trim();
             String fileName = item.optString("fileName", "").trim();
             String name = item.optString("name", "Mod").trim();
+            JSONArray platforms = item.optJSONArray("platforms");
+            if (platforms != null && platforms.length() > 0) {
+                boolean androidCompatible = false;
+                for (int platformIndex = 0; platformIndex < platforms.length(); platformIndex++) {
+                    if ("android".equalsIgnoreCase(platforms.optString(platformIndex, ""))) {
+                        androidCompatible = true;
+                        break;
+                    }
+                }
+                if (!androidCompatible) {
+                    throw new IOException("O mod " + name + " não foi publicado como compatível com Android.");
+                }
+            }
 
             if (!id.matches("(?i)^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")) {
                 throw new IOException("Um dos mods selecionados tem um identificador inválido. Atualize a aba Mods.");

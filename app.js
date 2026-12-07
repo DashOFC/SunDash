@@ -218,10 +218,10 @@
       return;
     }
 
-    const selectedMods = state.mods.filter(m => isModActive(m.id));
+    const selectedMods = state.mods.filter(m => isModActive(m.id) && isModCompatibleWithCurrentPlatform(m));
     const invalidMod = selectedMods.find(m => !String(m.fileName || "").toLowerCase().endsWith(".dll"));
     if (invalidMod) { notify('O mod "' + invalidMod.name + '" não é uma DLL aceita pelo loader atual.'); return; }
-    const payload = JSON.stringify(selectedMods.map(m => ({id:m.id,fileName:m.fileName,name:m.name,version:m.version,kind:m.kind})));
+    const payload = JSON.stringify(selectedMods.map(m => ({id:m.id,fileName:m.fileName,name:m.name,version:m.version,kind:m.kind,platforms:m.platforms})));
     const result = bridge.openAmongUs(payload);
     if (result === "loader_opened") notify("Abrindo Among Us pelo FusionCore. Confira o indicador da conta no menu do jogo.");
     else if (result === "not_installed") notify("Among Us não está instalado neste dispositivo.");
@@ -338,6 +338,11 @@
     <section class="panel"><h3>Novidades</h3><p>Estamos preparando o espaço para receber os primeiros mods e ideias da comunidade. Use a aba <b>Mods</b> para acompanhar as publicações e <b>Sugestões</b> para mandar sua ideia.</p></section>`;
   }
   function isModActive(id) { return state.activeMods.includes(id); }
+  function isModCompatibleWithCurrentPlatform(mod) {
+    if (!window.SunDashNative) return true;
+    const platforms = Array.isArray(mod && mod.platforms) ? mod.platforms.map(value => String(value).toLowerCase()) : [];
+    return platforms.length === 0 || platforms.includes("android");
+  }
   function toggleMod(id) {
     state.activeMods = isModActive(id) ? state.activeMods.filter(value => value !== id) : [...state.activeMods, id];
     localStorage.setItem("sundash-active-mods", JSON.stringify(state.activeMods));
@@ -351,7 +356,7 @@
     if (state.modsLoading && !state.modsLoaded) return header + `<div class="empty-state"><div class="empty-icon">◌</div><h3>Carregando biblioteca…</h3><p>Buscando os mods publicados no catálogo SunDash.</p></div>`;
     if (state.modsError && !state.modsLoaded) return header + `<div class="empty-state"><div class="empty-icon">!</div><h3>Não foi possível carregar os mods</h3><p>${escapeHtml(state.modsError)}</p></div>`;
     if (!state.mods.length) return header + `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado ainda</h3><p>A biblioteca carregou, mas ainda não encontrou publicações. Quando o Host publicar um mod, ele aparecerá aqui.</p></div>`;
-    return header + `<div class="grid">${state.mods.map(m => { const active=isModActive(m.id); const compatible=/\.dll$/i.test(String(m.fileName || "")); return `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Pacote do mod")}</small><button class="${!compatible ? "button-secondary" : active ? "button-secondary" : "button-primary"} mod-toggle" type="button" data-mod-toggle="${escapeHtml(m.id)}" ${compatible ? "" : "disabled"}>${!compatible ? "Não suportado pelo loader" : active ? "✓ Ativado · Desativar" : "Ativar mod"}</button><small class="form-note mod-state-note">${!compatible ? "Este arquivo não é uma DLL direta. Publique um plugin .dll compatível." : active ? "Selecionado na aba Jogar" : "Ainda não selecionado"}</small></article>`; }).join("")}</div>${state.modsWarning ? `<p class="form-note">${state.modsWarning} registro(s) do catálogo foram ignorados porque os metadados estão inválidos.</p>` : ""}<p class="form-note" style="margin-top:16px">A seleção fica salva neste dispositivo. A extensão .dll, sozinha, não garante compatibilidade: o plugin precisa ser compilado para Android ARM64, IL2CPP, FusionCore/BepInEx e a versão instalada do Among Us.</p>`;
+    return header + `<div class="grid">${state.mods.map(m => { const active=isModActive(m.id); const androidCompatible=isModCompatibleWithCurrentPlatform(m); const isDll=/\.dll$/i.test(String(m.fileName || "")); const compatible=isDll && androidCompatible; return `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Pacote do mod")}</small><button class="${!compatible ? "button-secondary" : active ? "button-secondary" : "button-primary"} mod-toggle" type="button" data-mod-toggle="${escapeHtml(m.id)}" ${compatible ? "" : "disabled"}>${!isDll ? "Não suportado pelo loader" : !androidCompatible ? "Somente PC / outra plataforma" : active ? "✓ Ativado · Desativar" : "Ativar mod"}</button><small class="form-note mod-state-note">${!isDll ? "Este arquivo não é uma DLL direta. Publique um plugin .dll compatível." : !androidCompatible ? "Este mod não foi publicado como compatível com Android." : active ? "Selecionado na aba Jogar" : "Ainda não selecionado"}</small></article>`; }).join("")}</div>${state.modsWarning ? `<p class="form-note">${state.modsWarning} registro(s) do catálogo foram ignorados porque os metadados estão inválidos.</p>` : ""}<p class="form-note" style="margin-top:16px">A seleção fica salva neste dispositivo. A extensão .dll, sozinha, não garante compatibilidade: o plugin precisa ser compilado para Android ARM64, IL2CPP, FusionCore/BepInEx e a versão instalada do Among Us.</p>`;
   }
   function play() {
     const active=state.mods.filter(m=>isModActive(m.id)), inactive=state.mods.filter(m=>!isModActive(m.id));
@@ -377,7 +382,7 @@
       if (!Array.isArray(data.mods)) throw new Error("O catálogo não retornou uma lista de mods válida.");
       state.mods = data.mods.filter(mod => mod && typeof mod.id === "string" && typeof mod.name === "string");
       state.modsWarning = Number(data.warnings || 0);
-      const installableIds = new Set(state.mods.filter(mod => /\.dll$/i.test(String(mod.fileName || ""))).map(mod => mod.id));
+      const installableIds = new Set(state.mods.filter(mod => /\.dll$/i.test(String(mod.fileName || "")) && isModCompatibleWithCurrentPlatform(mod)).map(mod => mod.id));
       state.activeMods = state.activeMods.filter(id => installableIds.has(id));
       localStorage.setItem("sundash-active-mods", JSON.stringify(state.activeMods));
       state.modsLoaded = true;
