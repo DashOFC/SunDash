@@ -265,3 +265,7 @@ html.native-app .role-session-actions.host-session{grid-template-columns:1fr 1fr
 html.native-app .role-switch-options{grid-column:1/-1}
 body[data-theme="light"] .role-session-actions{border-color:#d5deea}
 body[data-theme="light"] .role-session-button,body[data-theme="light"] .role-switch-options button{background:#f5f8fc;border-color:#cbd8e6;color:#344861}
+
+
+/* Indica visualmente que o Administrador não pode voltar à área Convidado sem encerrar a sessão. */
+.mode-button:disabled { opacity: .42; cursor: not-allowed; filter: saturate(.55); }
