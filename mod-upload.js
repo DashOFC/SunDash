@@ -9,9 +9,10 @@ document.addEventListener("submit", async (event) => {
   const detail = form.querySelector("#mod-detail").value.trim();
   const version = form.querySelector("#mod-version").value.trim() || "—";
   const kind = form.querySelector("#mod-kind").value;
+  const platforms = Array.from(form.querySelector("#mod-platforms")?.selectedOptions || []).map(option => option.value);
   const button = form.querySelector('button[type="submit"]');
   const note = form.querySelector("#upload-status");
-  if (!file || !name || !detail) { if(note) note.textContent = "Preencha os campos e escolha o arquivo do mod."; return; }
+  if (!file || !name || !detail || !platforms.length) { if(note) note.textContent = "Preencha os campos, escolha o arquivo e selecione ao menos uma plataforma."; return; }
   const allowed = /\.dll$/i;
   if (!allowed.test(file.name)) { if(note) note.textContent = "Formato inválido. Envie somente uma DLL de plugin."; return; }
   if (file.size > 100 * 1024 * 1024) { if(note) note.textContent = "A DLL ultrapassa o limite de 100 MB."; return; }
@@ -23,7 +24,7 @@ document.addEventListener("submit", async (event) => {
       access:"private",
       handleUploadUrl:"/api/mod-upload",
       multipart:true,
-      clientPayload:JSON.stringify({name,detail,version,kind,fileName:file.name}),
+      clientPayload:JSON.stringify({name,detail,version,kind,fileName:file.name,platforms}),
       onUploadProgress:({percentage})=>{ if(note) note.textContent = "Enviando: " + Math.round(percentage) + "%"; }
     });
     if(note) note.textContent = "Arquivo enviado! Registrando no catálogo…";
@@ -31,7 +32,7 @@ document.addEventListener("submit", async (event) => {
       method:"POST",
       credentials:"same-origin",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({pathname:result.pathname,name,detail,version,kind,fileName:file.name})
+      body:JSON.stringify({pathname:result.pathname,name,detail,version,kind,fileName:file.name,platforms})
     });
     const registeredText = await registered.text();
     let registeredData;
