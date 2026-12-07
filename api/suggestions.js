@@ -1,22 +1,42 @@
 const crypto = require("crypto");
 const { requireRole } = require("./_auth");
-const { put, list, get } = require("@vercel/blob");
+const { put, list, get, del } = require("@vercel/blob");
 
+async function readSuggestion(id) {
+  const file = await get("suggestions/" + id + ".json", { access: "private", token: process.env.BLOB_READ_WRITE_TOKEN });
+  if (!file || !file.stream) return null;
+  return await new Response(file.stream).json();
+}
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  if (req.method === "POST" && req.body && req.body.action === "reply") {
+    const role = requireRole(req, ["admin", "host"]);
+    if (!role) return res.status(403).json({ error: "Somente o Administrador ou o Host pode responder às sugestões." });
+    const id = String(req.body.id || "");
+    const message = String(req.body.message || "").trim();
+    if (!/^[a-f0-9-]{36}$/i.test(id)) return res.status(400).json({ error: "Sugestão inválida." });
+    if (message.length < 2 || message.length > 1200) return res.status(400).json({ error: "A resposta deve ter entre 2 e 1.200 caracteres." });
+    try {
+      const item = await readSuggestion(id);
+      if (!item) return res.status(404).json({ error: "Essa sugestão não foi encontrada." });
+      const reply = { id: crypto.randomUUID(), role, author: role === "host" ? "HOST" : "ADMINISTRADOR", text: message, createdAt: new Date().toISOString() };
+      item.replies = Array.isArray(item.replies) ? item.replies : [];
+      item.replies.push(reply);
+      await put("suggestions/" + id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });
+      return res.status(200).json({ ok: true, suggestion: item, reply });
+    } catch (error) {
+      console.error("Could not save suggestion reply", error);
+      return res.status(503).json({ error: "Não foi possível publicar a resposta agora." });
+    }
+  }
   if (req.method === "POST") {
     const name = String((req.body && req.body.name) || "").trim();
     const text = String((req.body && req.body.text) || "").trim();
     if (name.length < 2 || name.length > 32) return res.status(400).json({ error: "Informe um nome entre 2 e 32 caracteres." });
     if (text.length < 3 || text.length > 600) return res.status(400).json({ error: "A descrição deve ter entre 3 e 600 caracteres." });
     try {
-      const item = { id: crypto.randomUUID(), name, text, createdAt: new Date().toISOString() };
-      await put("suggestions/" + item.id + ".json", JSON.stringify(item), {
-        access: "private",
-        addRandomSuffix: false,
-        contentType: "application/json",
-        token: process.env.BLOB_READ_WRITE_TOKEN
-      });
+      const item = { id: crypto.randomUUID(), name, text, createdAt: new Date().toISOString(), replies: [] };
+      await put("suggestions/" + item.id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });
       return res.status(201).json({ ok: true, suggestion: item });
     } catch (error) {
       console.error("Could not save suggestion", error);
@@ -28,7 +48,6 @@ module.exports = async (req, res) => {
     const id = String((req.body && req.body.id) || "");
     if (!/^[a-f0-9-]{36}$/i.test(id)) return res.status(400).json({error:"Sugestão inválida."});
     try {
-      const { del } = require("@vercel/blob");
       await del("suggestions/" + id + ".json", {token:process.env.BLOB_READ_WRITE_TOKEN});
       return res.status(200).json({ok:true});
     } catch(error) {
