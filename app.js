@@ -15,6 +15,7 @@
   // A escolha antiga de ignorar era persistente; migra para ignorar somente nesta sessão.
   if (localStorage.getItem("sundash-account-deferred") === "1") localStorage.removeItem("sundash-account-deferred");
   let adminAuthenticated = false;
+  let userRole = "guest";
   let pendingSharedUrl = "";
   function compareVersions(a, b) {
     const aa = String(a || "").match(/\d+/g);
@@ -457,17 +458,18 @@
   function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function render() {
     renderNav();
-    const inAdminPanel = state.area === "host" && adminAuthenticated;
+    const inAdminPanel = state.area !== "guest" && adminAuthenticated;
+    const isHost = userRole === "host";
     document.querySelectorAll("[data-area]").forEach(button => button.classList.toggle("active", !inAdminPanel && button.dataset.area === "guest"));
     const adminAreaButton = $("#admin-login");
     if (adminAreaButton) {
       adminAreaButton.classList.toggle("active", inAdminPanel);
       adminAreaButton.setAttribute("aria-pressed", String(inAdminPanel));
-      adminAreaButton.textContent = inAdminPanel ? "Painel de administração" : "Administração";
+      adminAreaButton.textContent = inAdminPanel ? (isHost ? "Painel do Host" : "Painel do Administrador") : "Administração";
     }
-    kicker.textContent = inAdminPanel ? "PAINEL DE ADMINISTRAÇÃO" : "BEM-VINDO AO SUNDASH";
+    kicker.textContent = inAdminPanel ? (isHost ? "PAINEL DO HOST" : "PAINEL DO ADMINISTRADOR") : "BEM-VINDO AO SUNDASH";
     title.textContent = state.tab;
-    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics};
+    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : (isHost ? {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Sugestões":hostSuggestions,"Solicitações":requests});
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.go === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.go); }));
     const connectAccount = $("#settings-connect-account");
@@ -498,7 +500,7 @@
       notify(button.dataset.themeChoice === "light" ? "Tema branco ativado." : "Tema escuro ativado.");
     }));
     if (state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
-    if (state.area === "host" && state.tab === "Diagnósticos" && !state.diagnosticsLoaded) loadDiagnostics();
+    if (userRole === "host" && state.tab === "Diagnósticos" && !state.diagnosticsLoaded) loadDiagnostics();
     const refreshSuggestions = $("#refresh-suggestions");
     if (refreshSuggestions) refreshSuggestions.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); });
     content.querySelectorAll("[data-delete-suggestion]").forEach(button => button.addEventListener("click", async () => {
@@ -525,7 +527,7 @@
     const diagnosticForm = $("#diagnostic-form");
     if (diagnosticForm) diagnosticForm.addEventListener("submit", async event => {
       event.preventDefault();
-      if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode salvar relatórios."); return; }
+      if (!adminAuthenticated || userRole !== "host") { notify("Apenas o Host pode salvar relatórios."); return; }
       const report = $("#diagnostic-report").value.trim();
       const device = $("#diagnostic-device").value.trim() || "Teste Android";
       const status = $("#diagnostic-status");
@@ -549,7 +551,7 @@
     const sf = $("#suggestion-form");
     if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); const author=$("#suggestion-name").value.trim(); const status=$("#suggestion-status"); if(author.length<2||author.length>32){if(status)status.textContent="Digite um nome válido com pelo menos 2 caracteres."; $("#suggestion-name").focus(); return;} if(value.length<3||value.length>600){if(status)status.textContent="A descrição deve ter entre 3 e 600 caracteres."; $("#suggestion").focus(); return;} const submit=sf.querySelector("button[type=submit]"); if(status)status.textContent="Enviando sua sugestão…"; submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:author,text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render(); notify("Sugestão publicada para toda a comunidade!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
     if ((state.tab === "Mods" || state.tab === "Jogar") && !state.modsLoaded) loadMods();
-    if (state.area === "host" && !state.modsLoaded) loadMods();
+    if (state.area !== "guest" && !state.modsLoaded) loadMods();
     window.addEventListener("sundash:mods-updated", event => { state.mods = event.detail || []; state.modsLoaded = true; notify("Mod publicado no catálogo!"); });
     
   }
@@ -561,7 +563,7 @@
     }
     const deleteMod=event.target.closest("[data-delete-mod]");
     if(deleteMod){
-      if(!adminAuthenticated || state.area!=="host"){notify("Apenas o Host pode remover mods.");return;}
+      if(!adminAuthenticated || userRole!=="host"){notify("Apenas o Host pode remover mods.");return;}
       const id=deleteMod.getAttribute("data-delete-mod");
       if(!id || !confirm("Remover este mod do catálogo? O arquivo também será apagado do armazenamento.")) return;
       deleteMod.disabled=true; deleteMod.textContent="Removendo…";
@@ -624,7 +626,7 @@
     if (refreshSuggestions) { refreshSuggestions.disabled = true; refreshSuggestions.textContent = "Atualizando…"; await loadAdminSuggestions(); return; }
     const deleteDiagnostic = event.target.closest("[data-delete-diagnostic]");
     if (deleteDiagnostic) {
-      if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode apagar relatórios."); return; }
+      if (!adminAuthenticated || userRole !== "host") { notify("Apenas o Host pode apagar relatórios."); return; }
       const id = deleteDiagnostic.getAttribute("data-delete-diagnostic");
       if (!id || !confirm("Apagar este relatório de diagnóstico permanentemente?")) return;
       deleteDiagnostic.disabled = true; deleteDiagnostic.textContent = "Apagando...";
@@ -643,7 +645,7 @@
     }
     const deleteButton = event.target.closest("[data-delete-suggestion]");
     if (deleteButton) {
-      if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode apagar mensagens."); return; }
+      if (!adminAuthenticated || userRole !== "host") { notify("Apenas o Host pode apagar mensagens."); return; }
       const id = deleteButton.getAttribute("data-delete-suggestion");
       if (!id || !confirm("Tem certeza de que deseja apagar esta sugestão?")) return;
       deleteButton.disabled = true; deleteButton.textContent = "Apagando…";
@@ -660,8 +662,8 @@
       }
     }
   });
-  document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area==="host" && !adminAuthenticated) return; state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
-  function showAdminLogin() {
+  document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area!=="guest" && !adminAuthenticated) return; state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
+  function showAdminLogin(role) {
     return new Promise(resolve => {
       const overlay = document.createElement("div");
       overlay.className = "admin-login-overlay";
@@ -669,12 +671,12 @@
         <button class="admin-login-close" type="button" aria-label="Fechar">×</button>
         <div class="admin-login-emblem">☀</div>
         <p class="admin-login-kicker">SUNDASH · ÁREA RESTRITA</p>
-        <h2 id="admin-login-title">Bem-vindo, Host</h2>
-        <p class="admin-login-description">Entre com sua senha para acessar o painel de administração.</p>
-        <label for="admin-password-field">Senha de administrador</label>
+        <h2 id="admin-login-title">Acesso: ${role === "host" ? "Host" : "Administrador"}</h2>
+        <p class="admin-login-description">Entre com sua senha para acessar o painel ${role === "host" ? "completo do Host" : "do Administrador"}.</p>
+        <label for="admin-password-field">Senha de acesso</label>
         <div class="admin-password-wrap"><input id="admin-password-field" type="password" autocomplete="current-password" placeholder="Digite sua senha"><button type="button" class="admin-password-toggle">Mostrar</button></div>
         <button type="button" class="admin-login-submit">Entrar no painel <span>→</span></button>
-        <p class="admin-login-footnote">Acesso exclusivo ao responsável pelo SunDash.</p>
+        <p class="admin-login-footnote">${role === "host" ? "Acesso total ao SunDash." : "Pode responder e editar mods publicados; não pode publicar nem excluir."}</p>
       </section>`;
       document.body.appendChild(overlay);
       const input=overlay.querySelector("#admin-password-field");
@@ -694,17 +696,18 @@
   adminButton.addEventListener("click", async () => {
     if(adminAuthenticated) {
       await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({logout:true})});
-      adminAuthenticated=false; state.area="guest"; state.tab="Início"; adminButton.textContent="Administração"; render(); notify("Sessão administrativa encerrada."); return;
+      adminAuthenticated=false; userRole="guest"; state.area="guest"; state.tab="Início"; adminButton.textContent="Administração"; render(); notify("Sessão encerrada."); return;
     }
-    const password = await showAdminLogin();
+    const password = await showAdminLogin("admin");
     if (password === null) return;
     try {
-      const response=await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
+      const response=await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,role:"admin"})});
       if(!response.ok) throw new Error("Senha incorreta");
-      adminAuthenticated=true; state.area="host"; state.tab="Visão geral"; state.suggestionsLoaded=false; adminButton.textContent="Administração"; render(); loadAdminSuggestions(); notify("Acesso administrativo autorizado.");
+      adminAuthenticated=true; userRole="admin"; state.area="admin"; state.tab="Visão geral"; state.suggestionsLoaded=false; render(); loadAdminSuggestions(); notify("Painel do Administrador aberto.");
     } catch(e) { notify("Acesso negado. Verifique a senha."); }
   });
-  $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify("Você está na área do Host."); });
+  document.querySelector("#host-login")?.addEventListener("click", async () => { if(adminAuthenticated){notify("Encerre a sessão atual antes de trocar de perfil.");return;} const password=await showAdminLogin("host"); if(password===null)return; try{const response=await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,role:"host"})});if(!response.ok)throw new Error();adminAuthenticated=true;userRole="host";state.area="host";state.tab="Visão geral";state.suggestionsLoaded=false;render();loadAdminSuggestions();notify("Painel do Host aberto. Acesso total liberado.");}catch(_){notify("Senha do Host incorreta.");} });
+  $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify(userRole === "host" ? "Você está no painel do Host." : "Você está no painel do Administrador."); });
   window.SunDashReceiveSharedUrl = (url) => {
     if (typeof url !== "string" || !url.trim()) return;
     pendingSharedUrl = url.trim();
