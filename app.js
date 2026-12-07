@@ -24,14 +24,16 @@
   let pendingSharedUrl = "";
   let desktopUpdateStatus = "O SunDash verifica atualizações automaticamente ao abrir.";
   function showDashKoreLaunching() {
-    if (!window.SunDashDesktop || document.getElementById("dashkore-launching")) return;
+    if (document.getElementById("dashkore-launching")) return;
     const overlay = document.createElement("div");
     overlay.id = "dashkore-launching";
     overlay.setAttribute("role", "status");
     overlay.setAttribute("aria-live", "polite");
-    overlay.innerHTML = '<div class="dashkore-launch-card"><img src="/icon.svg" alt="Ícone DashKore" class="dashkore-launch-icon"><div class="dashkore-launch-name">DashKore</div><div class="dashkore-launch-kicker">SUNDASH GAME LOADER</div><div class="dashkore-launch-spinner"></div><div class="dashkore-launching-label">LAUNCHING</div><div class="dashkore-launch-caption">Iniciando o jogo e aguardando os registros reais do BepInEx…</div><button id="dashkore-launch-cancel" type="button" style="margin-top:24px;min-width:150px;padding:12px 22px;border:1px solid rgba(255,125,135,.65);border-radius:11px;background:linear-gradient(110deg,#e66a73,#b83f53);color:#fff;font:800 13px inherit;cursor:pointer">■ Parar</button></div>';
+    overlay.innerHTML = '<div class="dashkore-launch-card"><img src="/icon.svg" alt="Ícone DashKore" class="dashkore-launch-icon"><div class="dashkore-launch-name">SunDash</div><div class="dashkore-launch-kicker">PREPARANDO O AMONG US</div><div class="dashkore-launch-spinner"></div><div class="dashkore-launching-label">CARREGANDO</div><div class="dashkore-launch-caption">O jogo já vai abrir. Aguarde enquanto o SunDash inicia o Among Us…</div><button id="dashkore-launch-cancel" type="button" style="margin-top:24px;min-width:150px;padding:12px 22px;border:1px solid rgba(255,125,135,.65);border-radius:11px;background:linear-gradient(110deg,#e66a73,#b83f53);color:#fff;font:800 13px inherit;cursor:pointer">■ Parar</button></div>';
     document.body.appendChild(overlay);
-    overlay.querySelector("#dashkore-launch-cancel").addEventListener("click", async () => {
+    const cancelButton = overlay.querySelector("#dashkore-launch-cancel");
+    if (!window.SunDashDesktop && cancelButton) cancelButton.remove();
+    if (cancelButton) cancelButton.addEventListener("click", async () => {
       const cancel = overlay.querySelector("#dashkore-launch-cancel");
       cancel.disabled = true;
       cancel.textContent = "Parando…";
@@ -828,6 +830,7 @@
             return;
           }
           const payload=JSON.stringify(selectedMods.map(m=>({id:m.id,fileName:m.fileName,name:m.name,version:m.version,kind:m.kind})));
+          showDashKoreLaunching();
           const result=window.SunDashNative.openAmongUs(payload);
           if (result === "loader_opened") {
             if (status) status.textContent = "FusionCore foi iniciado. Isso confirma a abertura do bootstrap, mas ainda não garante que o Among Us terminou de carregar.";
@@ -847,7 +850,7 @@
           notify("Use o APK SunDash no Android para abrir o jogo pelo launcher.");
         }
       }catch(error){if(status)status.textContent="Não foi possível abrir o jogo neste dispositivo.";notify("Falha ao abrir Among Us.");}
-      finally{if(window.SunDashDesktop)setTimeout(hideDashKoreLaunching,1500);launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
+      finally{setTimeout(hideDashKoreLaunching,1800);launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
     }
 
     const stopGame = event.target.closest("#stop-among-us");
