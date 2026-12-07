@@ -19,8 +19,19 @@ function readText(file) { try { return fs.readFileSync(file, "utf8"); } catch (_
 function findGameExe(root, hint) {
   if (!root) return null;
   const base = path.resolve(root);
-  const candidates = [hint ? path.resolve(base, hint) : null, path.join(base, "Among Us.exe"), path.join(base, "Content", "Among Us.exe"), path.join(base, "AmongUs.exe")].filter(Boolean);
-  return candidates.find(file => file.startsWith(base) && exists(file)) || null;
+  const candidates = [
+    hint ? path.resolve(base, hint) : null,
+    path.join(base, "Among Us.exe"),
+    path.join(base, "AmongUs.exe"),
+    path.join(base, "Content", "Among Us.exe"),
+    path.join(base, "Content", "AmongUs.exe"),
+    path.join(base, "Game", "Among Us.exe"),
+    path.join(base, "Game", "AmongUs.exe")
+  ].filter(Boolean);
+  return candidates.find(file => {
+    const relative = path.relative(base, path.resolve(file));
+    return relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative) && exists(file);
+  }) || null;
 }
 function parseSteamLibraries(root) {
   const result = new Set([root]);
@@ -73,14 +84,23 @@ function runPowerShell(script, env = {}) {
 }
 function detectXboxAndStore() {
   const results = [];
+  // Appx identity names vary between Store/Xbox package revisions. Inspect each
+  // package manifest and emit every launchable Application entry, not just the first.
   const script = [
     "$ErrorActionPreference='SilentlyContinue'",
-    "$items = @(Get-AppxPackage | Where-Object { $_.Name -match 'Among.?Us|Innersloth' } | ForEach-Object {",
-    "  $pkg = $_; $manifest = Get-AppxPackageManifest -Package $pkg.PackageFullName",
-    "  $app = $manifest.Package.Applications.Application | Select-Object -First 1",
-    "  [pscustomobject]@{ name=$pkg.Name; version=[string]$pkg.Version; installLocation=$pkg.InstallLocation; packageFamilyName=$pkg.PackageFamilyName; appId=if($app){$pkg.PackageFamilyName + '!' + [string]$app.Id}else{''}; executable=if($app){[string]$app.Executable}else{''} }",
+    "$items = @(foreach ($pkg in @(Get-AppxPackage)) {",
+    "  $manifest = Get-AppxPackageManifest -Package $pkg.PackageFullName",
+    "  if (!$manifest) { continue }",
+    "  $identity = [string]$manifest.Package.Identity.Name",
+    "  $display = [string]$manifest.Package.Properties.DisplayName",
+    "  $packageText = @($pkg.Name,$pkg.PackageFullName,$pkg.PackageFamilyName,$identity,$display) -join ' '",
+    "  if ($packageText -notmatch '(?i)Among.?Us|Innersloth|945360') { continue }",
+    "  foreach ($app in @($manifest.Package.Applications.Application)) {",
+    "    if (!$app) { continue }",
+    "    [pscustomobject]@{ name=[string]$pkg.Name; version=[string]$pkg.Version; installLocation=[string]$pkg.InstallLocation; packageFamilyName=[string]$pkg.PackageFamilyName; appId=([string]$pkg.PackageFamilyName + '!' + [string]$app.Id); executable=[string]$app.Executable; displayName=$display }",
+    "  }",
     "})",
-    "ConvertTo-Json -InputObject $items -Compress -Depth 4"
+    "ConvertTo-Json -InputObject $items -Compress -Depth 5"
   ].join("\n");
   const appxRaw = runPowerShell(script);
   let packages = safeJson(appxRaw, []);
@@ -88,6 +108,8 @@ function detectXboxAndStore() {
   for (const pkg of packages) {
     const root = pkg.installLocation || "";
     const exe = findGameExe(root, pkg.executable);
+    // Keep package detection even when WindowsApps blocks direct file access:
+    // the AppsFolder AppID can still launch the game, but mods remain disabled.
     results.push({ source: "xbox", label: "Xbox / Microsoft Store", root, exe, version: pkg.version || "", appId: pkg.appId || "", packageFamilyName: pkg.packageFamilyName || "", canInstallMods: Boolean(exe && isWritable(root)), protectedPackage: /WindowsApps/i.test(root) });
   }
   const programFiles = process.env.ProgramFiles || "C:\\Program Files";
@@ -96,9 +118,12 @@ function detectXboxAndStore() {
   for (const volume of volumes.split(/\r?\n/).filter(Boolean)) {
     roots.push(path.join(volume, "XboxGames", "Among Us"), path.join(volume, "XboxGames", "AmongUs"));
   }
+  // Xbox app libraries may live on a non-system drive or use a variant folder name.
+  const xboxFolders = runPowerShell("$roots = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root 'XboxGames' }); foreach ($r in $roots) { if (Test-Path -LiteralPath $r) { Get-ChildItem -LiteralPath $r -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '(?i)Among.?Us' } | ForEach-Object { $_.FullName } } }");
+  for (const folder of xboxFolders.split(/\r?\n/).filter(Boolean)) roots.push(folder);
   for (const root of new Set(roots)) {
     const exe = findGameExe(root, "Content\\Among Us.exe");
-    if (exe) results.push({ source: "xbox", label: "Xbox app", root, exe, appId: "", canInstallMods: isWritable(root) });
+    if (exe) results.push({ source: "xbox", label: "Xbox app", root, exe, appId: "", canInstallMods: isWritable(root), protectedPackage: /WindowsApps/i.test(root) });
   }
   return results;
 }
