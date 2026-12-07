@@ -4,12 +4,12 @@ const path = require("node:path");
 const os = require("node:os");
 const { spawn, spawnSync } = require("node:child_process");
 const { pipeline } = require("node:stream/promises");
-const { Readable } = require("node:stream");
+const { Readable, Transform } = require("node:stream");
 const extract = require("extract-zip");
 
 const GAME_APP_ID = "945360";
 const MOD_DOWNLOAD = "https://sundash.vercel.app/api/mod-download?id=";
-const BEPINEX_BUILDS = "https://builds.bepinex.dev/projects/bepinex_be";
+const BEPINEX_PACKAGE_URL = "https://builds.bepinex.dev/projects/bepinex_be/793/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793+dbc82f0.zip";
 const MAX_MOD_BYTES = 100 * 1024 * 1024;
 const MAX_LOADER_BYTES = 350 * 1024 * 1024;
 
@@ -145,7 +145,7 @@ async function walkFiles(root) {
 }
 
 class GameManager {
-  constructor({ app, shell, dialog }) { this.app = app; this.shell = shell; this.dialog = dialog; }
+  constructor({ app, shell, dialog, onLoaderDownloadStatus }) { this.app = app; this.shell = shell; this.dialog = dialog; this.onLoaderDownloadStatus = typeof onLoaderDownloadStatus === "function" ? onLoaderDownloadStatus : () => {}; this.loaderDownloadPromise = null; this.loaderDownloadState = { status: "waiting", percent: 0, message: "O download do BepInEx será iniciado." }; }
   async getPreferences() {
     return safeJson(await fsp.readFile(path.join(this.app.getPath("userData"), "game-preferences.json"), "utf8").catch(() => "{}"), {});
   }
@@ -188,6 +188,67 @@ class GameManager {
     if (!game) return { ready: false, components: [{ name: "Among Us detectado", ok: false }], message: info.message, game: info };
     return { ...this.getLoaderStatusFor(game), game: { source: game.source, label: game.label, root: game.root, canInstallMods: game.canInstallMods } };
   }
+  setLoaderDownloadState(status, percent, message) {
+    this.loaderDownloadState = { status, percent: Math.max(0, Math.min(100, Number(percent) || 0)), message };
+    try { this.onLoaderDownloadStatus(this.loaderDownloadState); } catch (_) {}
+    return this.loaderDownloadState;
+  }
+  getBepInExDownloadStatus() { return this.loaderDownloadState; }
+  async preloadBepInEx() {
+    if (this.loaderDownloadPromise) return this.loaderDownloadPromise;
+    this.loaderDownloadPromise = (async () => {
+      const cacheDir = path.join(this.app.getPath("userData"), "runtime-cache");
+      const zipFile = path.join(cacheDir, "BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793.zip");
+      const work = path.join(cacheDir, "verify-" + Date.now());
+      await fsp.mkdir(cacheDir, { recursive: true });
+      try {
+        const cached = await fsp.stat(zipFile).catch(() => null);
+        if (cached && cached.size > 1024 * 1024 && cached.size <= MAX_LOADER_BYTES) {
+          await fsp.mkdir(work, { recursive: true });
+          await extract(zipFile, { dir: work });
+          const core = path.join(work, "BepInEx", "core");
+          if (exists(path.join(core, "BepInEx.Unity.IL2CPP.dll")) && exists(path.join(core, "BepInEx.Core.dll")) && (exists(path.join(work, "winhttp.dll")) || exists(path.join(work, "version.dll")))) {
+            this.setLoaderDownloadState("ready", 100, "BepInEx IL2CPP x64 já está baixado e pronto para instalar.");
+            return { status: "ready", file: zipFile };
+          }
+          await fsp.rm(zipFile, { force: true });
+        }
+        this.setLoaderDownloadState("downloading", 0, "Baixando BepInEx IL2CPP x64 em segundo plano…");
+        const response = await fetch(BEPINEX_PACKAGE_URL, { signal: AbortSignal.timeout(180000), redirect: "follow" });
+        if (!response.ok || !response.body) throw new Error("O servidor oficial do BepInEx não disponibilizou o pacote (HTTP " + response.status + ").");
+        const total = Number(response.headers.get("content-length") || 0);
+        if (total > MAX_LOADER_BYTES) throw new Error("O pacote BepInEx excede o limite de segurança.");
+        const tempZip = zipFile + ".download";
+        let received = 0;
+        const progress = new Transform({ transform: (chunk, _encoding, callback) => {
+          received += chunk.length;
+          if (received > MAX_LOADER_BYTES) return callback(new Error("O pacote BepInEx excedeu o limite de segurança."));
+          const percent = total ? Math.floor(received / total * 100) : 0;
+          this.setLoaderDownloadState("downloading", percent, "Baixando BepInEx IL2CPP x64… " + (total ? percent + "%" : Math.round(received / 1024 / 1024) + " MB"));
+          callback(null, chunk);
+        }});
+        await pipeline(Readable.fromWeb(response.body), progress, fs.createWriteStream(tempZip));
+        if (received < 1024 * 1024) throw new Error("O pacote BepInEx baixado está vazio ou incompleto.");
+        await fsp.mkdir(work, { recursive: true });
+        await extract(tempZip, { dir: work });
+        const core = path.join(work, "BepInEx", "core");
+        if (!exists(path.join(core, "BepInEx.Unity.IL2CPP.dll")) || !exists(path.join(core, "BepInEx.Core.dll")) || !(exists(path.join(work, "winhttp.dll")) || exists(path.join(work, "version.dll")))) {
+          throw new Error("O ZIP baixado não contém o BepInEx IL2CPP e Unity Doorstop esperados. Nenhum arquivo do jogo foi alterado.");
+        }
+        await fsp.rename(tempZip, zipFile);
+        this.setLoaderDownloadState("ready", 100, "BepInEx IL2CPP x64 baixado e validado. Será instalado na pasta do Among Us quando necessário.");
+        return { status: "ready", file: zipFile };
+      } catch (error) {
+        this.setLoaderDownloadState("error", 0, "Falha ao baixar BepInEx: " + (error && error.message ? error.message : "erro desconhecido"));
+        throw error;
+      } finally {
+        await fsp.rm(work, { recursive: true, force: true }).catch(() => {});
+        await fsp.rm(zipFile + ".download", { force: true }).catch(() => {});
+        this.loaderDownloadPromise = null;
+      }
+    })();
+    return this.loaderDownloadPromise;
+  }
   async installBepInEx() {
     const info = await this.detectInstallations(), prefs = await this.getPreferences();
     const game = info.installed.find(item => item.source === (prefs.preferredSource || info.selected)) || info.installed[0];
@@ -195,29 +256,15 @@ class GameManager {
     if (!game.canInstallMods) throw new Error("A instalação detectada está em uma pasta protegida ou sem permissão de escrita. Para mods, use uma instalação Steam/Epic ou XboxGames em pasta gravável.");
     const current = this.getLoaderStatusFor(game);
     if (current.ready) return { status: "already-installed", message: "BepInEx IL2CPP já está instalado nesta cópia do Among Us.", components: current.components };
-    const work = path.join(this.app.getPath("userData"), "runtime-install"), zipFile = path.join(work, "bepinex-win-x64.zip"), stage = path.join(work, "extracted");
+    const cached = await this.preloadBepInEx();
+    if (cached.status !== "ready") throw new Error("O pacote BepInEx ainda não está pronto para instalação.");
+    const work = path.join(this.app.getPath("userData"), "runtime-install"), stage = path.join(work, "extracted");
     await fsp.rm(work, { recursive: true, force: true }); await fsp.mkdir(stage, { recursive: true });
     try {
-      const page = await fetch(BEPINEX_BUILDS, { signal: AbortSignal.timeout(30000) });
-      if (!page.ok) throw new Error("Não foi possível consultar os builds oficiais do BepInEx.");
-      const html = await page.text();
-      const matches = [...html.matchAll(/href=["']([^"']*BepInEx-Unity\.IL2CPP-win-x64-[^"']+\.zip)["']/gi)];
-      const asset = matches.map(match => new URL(match[1], BEPINEX_BUILDS).href)[0];
-      if (!asset) throw new Error("O site oficial não publicou um pacote BepInEx IL2CPP para Windows x64.");
-      const response = await fetch(asset, { signal: AbortSignal.timeout(120000) });
-      if (!response.ok || !response.body) throw new Error("Não foi possível baixar o pacote oficial do BepInEx.");
-      if (Number(response.headers.get("content-length") || 0) > MAX_LOADER_BYTES) throw new Error("O pacote BepInEx excede o limite de segurança.");
-      await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(zipFile));
-      const zipStat = await fsp.stat(zipFile);
-      if (!zipStat.size || zipStat.size > MAX_LOADER_BYTES) throw new Error("O pacote BepInEx baixado está vazio ou excede o limite.");
-      await extract(zipFile, { dir: stage });
-      const stagedCore = path.join(stage, "BepInEx", "core");
-      if (!exists(path.join(stagedCore, "BepInEx.Unity.IL2CPP.dll")) || !exists(path.join(stagedCore, "BepInEx.Core.dll")) || !(exists(path.join(stage, "winhttp.dll")) || exists(path.join(stage, "version.dll")))) {
-        throw new Error("O ZIP oficial não contém os arquivos esperados do BepInEx IL2CPP e Unity Doorstop. Nada foi copiado para o jogo.");
-      }
+      await extract(cached.file, { dir: stage });
       const files = await walkFiles(stage), conflicts = [];
       for (const file of files) if (fs.existsSync(path.join(game.root, file.relative))) conflicts.push(file.relative);
-      if (conflicts.length) throw new Error("Já existem arquivos do loader nesta instalação (" + conflicts.slice(0, 4).join(", ") + "). Não sobrescrevi arquivos existentes. Faça backup ou remova a instalação anterior antes de tentar novamente.");
+      if (conflicts.length) throw new Error("Já existem arquivos do loader nesta instalação (" + conflicts.slice(0, 4).join(", ") + "). Não sobrescrevi arquivos existentes.");
       for (const file of files) {
         const target = path.join(game.root, file.relative);
         await fsp.mkdir(path.dirname(target), { recursive: true });
@@ -225,7 +272,7 @@ class GameManager {
       }
       const verified = this.getLoaderStatusFor(game);
       if (!verified.ready) throw new Error("A instalação terminou, mas a verificação do BepInEx não confirmou todos os componentes.");
-      return { status: "installed", message: "BepInEx IL2CPP x64 instalado e verificado. Abra o Among Us uma vez para gerar os arquivos iniciais.", components: verified.components };
+      return { status: "installed", message: "BepInEx IL2CPP x64 instalado e verificado. O primeiro início do jogo poderá demorar enquanto o BepInEx gera os arquivos iniciais.", components: verified.components };
     } finally { await fsp.rm(work, { recursive: true, force: true }).catch(() => {}); }
   }
   async installSelectedMods(game, payload) {
@@ -280,11 +327,14 @@ class GameManager {
     const selected = safeJson(payload || "[]", []);
     if (Array.isArray(selected) && selected.length) {
       if (!game.canInstallMods) return { status: "protected", message: "Esta cópia do Among Us está em uma pasta protegida. O SunDash detectou o jogo, mas não pode instalar BepInEx ou plugins sem acesso de escrita." };
-      if (!this.getLoaderStatusFor(game).ready) return { status: "loader-package-required", source: game.source, message: "O Among Us foi detectado, mas o pacote BepInEx Windows ainda não foi integrado. Envie o ZIP BepInEx IL2CPP x64 para o SunDash antes de instalar os mods. O jogo não será alterado." };
+      if (!this.getLoaderStatusFor(game).ready) {
+        try { await this.installBepInEx(); }
+        catch (error) { return { status: "loader-install-failed", source: game.source, message: error.message || "Não foi possível instalar o BepInEx nesta instalação." }; }
+      }
       const modResult = await this.installSelectedMods(game, JSON.stringify(selected));
       return this.launchDetectedGame(game, modResult.message);
     }
-    return this.launchDetectedGame(game, "Among Us será iniciado sem alterar os plugins selecionados.");
+    return this.launchDetectedGame(game, "Among Us será iniciado sem mods selecionados.");
   }
   async launchDetectedGame(game, message) {
     if (game.source === "steam" && game.steamExe && exists(game.steamExe)) {
