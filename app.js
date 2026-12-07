@@ -593,6 +593,16 @@
     renderNav();
     const inAdminPanel = state.area !== "guest" && adminAuthenticated;
     const isHost = userRole === "host";
+    const activePanel = inAdminPanel ? (isHost ? "host" : "admin") : "guest";
+    const previousPanel = content.dataset.panelView || "guest";
+    content.dataset.panelView = activePanel;
+    if (activePanel !== previousPanel && activePanel !== "guest") {
+      content.classList.remove("role-panel-enter");
+      void content.offsetWidth;
+      content.classList.add("role-panel-enter");
+    } else if (activePanel === "guest") {
+      content.classList.remove("role-panel-enter");
+    }
     document.querySelectorAll("[data-area]").forEach(button => button.classList.toggle("active", !inAdminPanel && button.dataset.area === "guest"));
     const adminAreaButton = $("#admin-login");
     if (adminAreaButton) {
