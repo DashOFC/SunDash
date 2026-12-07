@@ -1,5 +1,8 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Notification, Menu } = require("electron");
 const { autoUpdater } = require("electron-updater");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
 
 const APP_URL = "https://sundash.vercel.app/";
 let mainWindow = null;
@@ -45,6 +48,55 @@ function createWindow() {
 
   mainWindow.loadURL(APP_URL);
   mainWindow.on("closed", () => { mainWindow = null; });
+}
+
+function findAmongUsExecutable() {
+  const steamRoots = new Set();
+  const programFiles = process.env["ProgramFiles"] || "C:\\Program Files";
+  const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const localAppData = process.env.LOCALAPPDATA || "";
+  [
+    path.join(programFilesX86, "Steam"),
+    path.join(programFiles, "Steam"),
+    localAppData ? path.join(localAppData, "Programs", "Steam") : ""
+  ].filter(Boolean).forEach(root => steamRoots.add(root));
+
+  for (const root of [...steamRoots]) {
+    const libraryFile = path.join(root, "steamapps", "libraryfolders.vdf");
+    try {
+      const vdf = fs.readFileSync(libraryFile, "utf8");
+      for (const match of vdf.matchAll(/"path"\s+"([^"]+)"/g)) {
+        steamRoots.add(match[1].replace(/\\\\/g, "\\"));
+      }
+    } catch (_) {}
+  }
+
+  for (const root of steamRoots) {
+    const executable = path.join(root, "steamapps", "common", "Among Us", "Among Us.exe");
+    if (fs.existsSync(executable)) return executable;
+  }
+  return null;
+}
+
+function openAmongUsOnWindows() {
+  const executable = findAmongUsExecutable();
+  if (executable) {
+    const child = spawn(executable, [], { detached: true, stdio: "ignore", cwd: path.dirname(executable) });
+    child.unref();
+    return { status: "opened", message: "Among Us foi iniciado pela biblioteca Steam." };
+  }
+
+  const steamRoots = [
+    path.join(process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)", "Steam"),
+    path.join(process.env["ProgramFiles"] || "C:\\Program Files", "Steam")
+  ];
+  const steamExe = steamRoots.map(root => path.join(root, "steam.exe")).find(file => fs.existsSync(file));
+  if (steamExe) {
+    const child = spawn(steamExe, ["-applaunch", "945360"], { detached: true, stdio: "ignore", cwd: path.dirname(steamExe) });
+    child.unref();
+    return { status: "steam-launch-requested", message: "O Steam recebeu o pedido para abrir Among Us. Se o jogo não estiver instalado, instale-o pela biblioteca Steam." };
+  }
+  return { status: "not-installed", message: "Não encontrei Among Us nem o Steam neste computador. Instale o jogo pela Steam e tente novamente." };
 }
 
 async function checkForUpdates() {
@@ -117,6 +169,7 @@ autoUpdater.on("error", (error) => {
 });
 
 ipcMain.handle("sundash:check-for-updates", () => checkForUpdates());
+ipcMain.handle("sundash:open-among-us", () => openAmongUsOnWindows());
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
