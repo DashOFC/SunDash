@@ -369,10 +369,12 @@ class GameManager {
     });
     this.bepInExConsoleProcess.unref();
   }
-  async waitForBepInExLog(game, timeoutMs = 35000) {
+  async waitForBepInExLog(game, timeoutMs = 35000, knownInitialMtime = null) {
     const logPath = path.join(game.root || "", "BepInEx", "LogOutput.log");
-    let initialMtime = 0;
-    try { initialMtime = fs.statSync(logPath).mtimeMs; } catch (_) {}
+    let initialMtime = Number.isFinite(knownInitialMtime) ? knownInitialMtime : 0;
+    if (knownInitialMtime === null) {
+      try { initialMtime = fs.statSync(logPath).mtimeMs; } catch (_) {}
+    }
     const startedAt = Date.now();
     while (Date.now() - startedAt < timeoutMs) {
       if (this.launchCancellationRequested) return { status: "cancelled", message: "Inicialização interrompida." };
@@ -404,7 +406,11 @@ class GameManager {
       : { status: "not-running", message: "O processo do Among Us não foi encontrado em execução." };
   }
   async launchDetectedGame(game, message, showBepInExConsole = false) {
-    if (showBepInExConsole) await this.openBepInExConsole(game);
+    let initialLogMtime = 0;
+    if (showBepInExConsole) {
+      try { initialLogMtime = fs.statSync(path.join(game.root || "", "BepInEx", "LogOutput.log")).mtimeMs; } catch (_) {}
+      await this.openBepInExConsole(game);
+    }
     let launchResult = null;
     if (game.source === "steam" && game.steamExe && exists(game.steamExe)) {
       const child = spawn(game.steamExe, ["-applaunch", GAME_APP_ID], { detached: true, stdio: "ignore", cwd: path.dirname(game.steamExe), windowsHide: false });
@@ -420,7 +426,7 @@ class GameManager {
     }
     if (!launchResult) return { status: "not-launchable", source: game.source, message: "A instalação foi detectada, mas não encontrei um comando de inicialização válido para esta cópia." };
     if (showBepInExConsole) {
-      const startup = await this.waitForBepInExLog(game);
+      const startup = await this.waitForBepInExLog(game, 35000, initialLogMtime);
       if (startup.status === "cancelled") return startup;
       launchResult.message += startup.status === "loader-log-detected"
         ? " O registro do BepInEx começou a ser atualizado; confira a janela de console."
