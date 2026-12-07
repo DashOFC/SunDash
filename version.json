@@ -1,8 +1,8 @@
 {
-  "version": "1.3.3",
+  "version": "1.3.4",
   "minimumVersion": "1.3.3",
   "apkUrl": "https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk",
   "amongUsLatestVersion": "2026.12.1",
   "amongUsSupportedVersion": "2026.12.1",
-  "notes": "SunDash 1.3.3: correção da atualização obrigatória e da publicação do APK."
+  "notes": "SunDash 1.3.4: biblioteca de mods resiliente, perfil de conta reorganizado e fallback para abrir Among Us."
 }
