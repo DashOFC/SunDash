@@ -329,3 +329,9 @@ html.desktop-app .site-download-cta{display:none!important}
 /* Hide the native right-side scrollbar in the Windows desktop app while preserving scroll. */
 html.desktop-app,html.desktop-app body{scrollbar-width:none!important;-ms-overflow-style:none!important}
 html.desktop-app::-webkit-scrollbar,html.desktop-app body::-webkit-scrollbar,html.desktop-app *::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}
+
+
+/* Animações temporárias de entrada dos painéis Admin e Host */
+#content.role-panel-enter{animation:sundashRolePanelEnter .42s cubic-bezier(.2,.78,.2,1) both;will-change:opacity,transform}
+@keyframes sundashRolePanelEnter{from{opacity:0;transform:translateY(13px) scale(.992);filter:blur(2px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@media(prefers-reduced-motion:reduce){#content.role-panel-enter{animation:none}}
