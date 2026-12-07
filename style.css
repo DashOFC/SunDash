@@ -302,3 +302,17 @@ html.desktop-app .site-download-cta{display:none!important}
 :root[data-theme="light"] .download-platform h3,body[data-theme="light"] .download-platform h3{color:#17243a}
 :root[data-theme="light"] .download-platform p,body[data-theme="light"] .download-platform p{color:#60728a}
 @media(max-width:560px){.download-dialog{padding:25px 18px}.download-platforms{grid-template-columns:1fr}.download-platform p{min-height:0}}
+
+
+/* DashKore launch transition: portrait/mobile presentation inside the desktop window */
+#dashkore-launching{position:fixed;inset:0;z-index:30000;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 35%,rgba(25,74,104,.92),rgba(3,8,19,.98) 72%);opacity:0;visibility:hidden;transition:opacity .28s ease,visibility .28s ease}
+#dashkore-launching.visible{opacity:1;visibility:visible}
+.dashkore-launch-card{width:min(100%,330px);height:min(78vh,590px);aspect-ratio:9/16;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px;border:1px solid rgba(88,218,240,.38);border-radius:32px;background:linear-gradient(160deg,rgba(19,42,67,.98),rgba(6,14,28,.99));box-shadow:0 28px 100px #000b,inset 0 1px rgba(255,255,255,.06);text-align:center;color:#edf7ff}
+.dashkore-launch-icon{width:94px;height:94px;object-fit:contain;margin-bottom:23px;filter:drop-shadow(0 0 22px rgba(83,218,241,.34))}
+.dashkore-launch-name{font:800 35px/1.1 'Space Grotesk',sans-serif;letter-spacing:-1px;color:#f4fbff}
+.dashkore-launch-kicker{margin-top:9px;color:#68dff0;font:800 9px/1.4 'DM Sans',sans-serif;letter-spacing:2.5px}
+.dashkore-launch-spinner{width:43px;height:43px;margin-top:58px;border:3px solid rgba(101,221,241,.18);border-top-color:#65deef;border-radius:50%;animation:dashkore-spin .85s linear infinite}
+.dashkore-launching-label{margin-top:20px;color:#70e3f1;font:900 12px/1.3 'DM Sans',sans-serif;letter-spacing:3px}
+.dashkore-launch-caption{margin-top:10px;color:#9bb0c8;font:500 11px/1.5 'DM Sans',sans-serif}
+@keyframes dashkore-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.dashkore-launch-spinner{animation:none}}
