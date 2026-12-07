@@ -18,6 +18,23 @@
   let userRole = "guest";
   let pendingSharedUrl = "";
   let desktopUpdateStatus = "O SunDash verifica atualizações automaticamente ao abrir.";
+  function showDashKoreLaunching() {
+    if (!window.SunDashDesktop || document.getElementById("dashkore-launching")) return;
+    const overlay = document.createElement("div");
+    overlay.id = "dashkore-launching";
+    overlay.setAttribute("role", "status");
+    overlay.setAttribute("aria-live", "polite");
+    overlay.innerHTML = '<div class="dashkore-launch-card"><img src="/icon.svg" alt="Ícone DashKore" class="dashkore-launch-icon"><div class="dashkore-launch-name">DashKore</div><div class="dashkore-launch-kicker">SUNDASH GAME LOADER</div><div class="dashkore-launch-spinner"></div><div class="dashkore-launching-label">LAUNCHING</div><div class="dashkore-launch-caption">Preparando o Among Us e os mods…</div></div>';
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add("visible"));
+  }
+  function hideDashKoreLaunching() {
+    const overlay = document.getElementById("dashkore-launching");
+    if (!overlay) return;
+    overlay.classList.remove("visible");
+    setTimeout(() => overlay.remove(), 280);
+  }
+
   function compareVersions(a, b) {
     const aa = String(a || "").match(/\d+/g);
     const bb = String(b || "").match(/\d+/g);
@@ -742,6 +759,7 @@
       launch.disabled=true;launch.textContent="Abrindo Among Us…";
       try{
         if(window.SunDashDesktop && typeof window.SunDashDesktop.openAmongUs==="function"){
+          showDashKoreLaunching();
           const selectedMods = state.mods.filter(m => isModActive(m.id));
           const invalidMod = selectedMods.find(m => !String(m.fileName || "").toLowerCase().endsWith(".dll"));
           if (invalidMod) { if (status) status.textContent = "O mod \"" + invalidMod.name + "\" não é uma DLL direta aceita pelo loader Windows."; notify("Este arquivo não pode ser carregado pelo BepInEx Windows."); launch.disabled = false; launch.textContent = "▶ Abrir Among Us"; return; }
@@ -785,7 +803,7 @@
           notify("Use o APK SunDash no Android para abrir o jogo pelo launcher.");
         }
       }catch(error){if(status)status.textContent="Não foi possível abrir o jogo neste dispositivo.";notify("Falha ao abrir Among Us.");}
-      finally{launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
+      finally{if(window.SunDashDesktop)setTimeout(hideDashKoreLaunching,1100);launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
     }
 
     const refreshMods = event.target.closest("#refresh-mods");
