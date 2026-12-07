@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const state = { area: "guest", tab: "Início", suggestionMode: null, updateRequired: null, updateOverlayOpen: false, suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, modsError: "", modsWarning: 0, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
+  const state = { area: "guest", tab: "Início", suggestionMode: null, updateRequired: null, updateOverlayOpen: false, suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, modsError: "", modsWarning: 0, desktopDetectedSource: null, desktopDetectionLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
   const guestTabs = window.SunDashNative || window.SunDashDesktop ? ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"] : ["Início", "Download", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
   const icons = {"Início":"⌂","Download":"⬇","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦","Diagnósticos":"⌕"};
@@ -24,7 +24,7 @@
     overlay.id = "dashkore-launching";
     overlay.setAttribute("role", "status");
     overlay.setAttribute("aria-live", "polite");
-    overlay.innerHTML = '<div class="dashkore-launch-card"><img src="/icon.svg" alt="Ícone DashKore" class="dashkore-launch-icon"><div class="dashkore-launch-name">DashKore</div><div class="dashkore-launch-kicker">SUNDASH GAME LOADER</div><div class="dashkore-launch-spinner"></div><div class="dashkore-launching-label">LAUNCHING</div><div class="dashkore-launch-caption">Preparando o Among Us e os mods…</div><button id="dashkore-launch-cancel" type="button" style="margin-top:24px;min-width:150px;padding:12px 22px;border:1px solid rgba(255,125,135,.65);border-radius:11px;background:linear-gradient(110deg,#e66a73,#b83f53);color:#fff;font:800 13px inherit;cursor:pointer">■ Parar</button></div>';
+    overlay.innerHTML = '<div class="dashkore-launch-card"><img src="/icon.svg" alt="Ícone DashKore" class="dashkore-launch-icon"><div class="dashkore-launch-name">DashKore</div><div class="dashkore-launch-kicker">SUNDASH GAME LOADER</div><div class="dashkore-launch-spinner"></div><div class="dashkore-launching-label">LAUNCHING</div><div class="dashkore-launch-caption">Iniciando o jogo e aguardando os registros reais do BepInEx…</div><button id="dashkore-launch-cancel" type="button" style="margin-top:24px;min-width:150px;padding:12px 22px;border:1px solid rgba(255,125,135,.65);border-radius:11px;background:linear-gradient(110deg,#e66a73,#b83f53);color:#fff;font:800 13px inherit;cursor:pointer">■ Parar</button></div>';
     document.body.appendChild(overlay);
     overlay.querySelector("#dashkore-launch-cancel").addEventListener("click", async () => {
       const cancel = overlay.querySelector("#dashkore-launch-cancel");
@@ -296,7 +296,27 @@
     });
   }
   function tabs() { return state.area === "guest" ? guestTabs : hostTabs; }
-  function setTab(tab) { state.tab = tab; if (tab !== "Sugestões") state.suggestionMode = null; render(); }
+  function setTab(tab) {
+    state.tab = tab;
+    if (tab !== "Sugestões") state.suggestionMode = null;
+    render();
+    if (tab === "Perfil" && window.SunDashDesktop) refreshDesktopProfileDetection();
+  }
+  async function refreshDesktopProfileDetection() {
+    if (!window.SunDashDesktop || state.desktopDetectionLoading) return;
+    state.desktopDetectionLoading = true;
+    render();
+    try {
+      const result = await window.SunDashDesktop.getGameInstallInfo();
+      const installs = Array.isArray(result.installed) ? result.installed : [];
+      state.desktopDetectedSource = installs.find(item => item.source === result.selected) || installs[0] || null;
+    } catch (_) {
+      state.desktopDetectedSource = null;
+    } finally {
+      state.desktopDetectionLoading = false;
+      if (state.tab === "Perfil") render();
+    }
+  }
   function renderNav() {
     navigation.innerHTML = tabs().map(tab => `<button class="nav-button ${state.tab === tab ? "active" : ""}" data-tab="${tab}"><span class="nav-icon">${icons[tab] || "•"}</span>${tab}</button>`).join("");
     navigation.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.tab === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.tab); }));
@@ -396,6 +416,12 @@
     return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Personalize a aparência e consulte os diagnósticos técnicos do SunDash.</p><div class="settings-row theme-settings-row"><div><strong>Tema de cor</strong><small>Escolha entre o tema escuro e o tema branco. A preferência fica salva neste dispositivo.</small></div><div class="theme-options" role="group" aria-label="Escolher tema"><button type="button" class="theme-option ${currentTheme === "dark" ? "active" : ""}" data-theme-choice="dark" aria-pressed="${currentTheme === "dark"}">🌙 Escuro</button><button type="button" class="theme-option ${currentTheme === "light" ? "active" : ""}" data-theme-choice="light" aria-pressed="${currentTheme === "light"}">☀️ Branco</button></div></div><div class="settings-row desktop-update-row" data-desktop-only><div><strong>Atualizações do SunDash para PC</strong><small>O aplicativo procura atualizações automaticamente ao abrir. Você também pode verificar manualmente aqui.</small><p class="form-note" id="desktop-update-status">O SunDash verifica atualizações automaticamente ao abrir.</p></div><button class="button-primary" id="desktop-check-updates" type="button">Verificar atualizações</button></div>${pcTools}<div class="settings-row"><div><strong>Diagnóstico do jogo</strong><small>Gera um relatório com as etapas do FusionCore, arquivos do BepInEx, DLLs instaladas e logs disponíveis. Reproduza a falha e exporte o relatório logo depois.</small></div><button class="button-secondary" id="settings-export-diagnostics" type="button">Exportar diagnóstico</button></div><div class="settings-row"><div><strong>Bibliotecas e créditos</strong><small>Os créditos identificam projetos e licenças. Para conferir se os componentes do loader estão realmente dentro deste APK, use a verificação abaixo.</small></div><button class="button-primary" id="check-loader-components" type="button">Verificar componentes</button></div><div id="loader-components-status" class="form-note" role="status">Ainda não foi feita uma verificação neste aparelho.</div><p class="form-note">As opções de conta, Google Play Games e vinculação do Among Us foram movidas para Perfil.</p></section><section class="panel third-party-panel"><p class="eyebrow">BIBLIOTECAS E CRÉDITOS</p><h3>Componentes e projetos de terceiros</h3><p class="third-party-intro">A lista abaixo identifica dependências e seus projetos de origem. Ela é uma página de atribuição e licenças; a presença e integridade dos arquivos no APK são verificadas pelo botão acima.</p><div class="third-party-list"><div class="third-party-item"><div class="third-party-heading"><strong>.NET 10.0.12 (Microsoft)</strong><span class="third-party-license">MIT</span></div><div class="third-party-actions"><a class="third-party-link" href="https://github.com/dotnet/dotnet/blob/main/LICENSE.TXT" target="_blank" rel="noopener">licença</a><a class="third-party-link" href="https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT" target="_blank" rel="noopener">avisos de terceiros</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>BepInEx (BepInExFusion, All-Of-Us-Mods)</strong><span class="third-party-license">LGPL-2.1</span></div><small>Runtime IL2CPP · github.com/All-Of-Us-Mods/BepInExFusion</small><div class="third-party-actions"><a class="third-party-link" href="https://github.com/All-Of-Us-Mods/BepInExFusion/blob/master/LICENSE" target="_blank" rel="noopener">licença</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>Il2CppInterop</strong><span class="third-party-license">LGPL-3.0</span></div><small>github.com/XtraCube/Il2CppInterop</small><div class="third-party-actions"><a class="third-party-link" href="https://github.com/XtraCube/Il2CppInterop" target="_blank" rel="noopener">licença / fonte</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>MonoMod e HarmonyX</strong><span class="third-party-license">MIT</span></div><div class="third-party-actions"><a class="third-party-link" href="https://github.com/All-Of-Us-Mods/MonoMod" target="_blank" rel="noopener">MonoMod</a><a class="third-party-link" href="https://github.com/BepInEx/HarmonyX" target="_blank" rel="noopener">HarmonyX</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>Dobby (jmpews)</strong><span class="third-party-license">Apache-2.0</span></div><div class="third-party-actions"><a class="third-party-link" href="https://github.com/jmpews/Dobby/blob/master/LICENSE" target="_blank" rel="noopener">licença</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>Cpp2IL · LibCpp2IL · AsmResolver · Iced · Disarm · Capstone</strong><span class="third-party-license">MIT*</span></div><small>Ferramentas de análise e metadados. Consulte as licenças individuais.</small><div class="third-party-actions"><a class="third-party-link" href="https://github.com/SamboyCoding/Cpp2IL" target="_blank" rel="noopener">Cpp2IL</a><a class="third-party-link" href="https://github.com/Washi1337/AsmResolver" target="_blank" rel="noopener">AsmResolver</a><a class="third-party-link" href="https://github.com/icedland/iced" target="_blank" rel="noopener">Iced</a><a class="third-party-link" href="https://github.com/SamboyCoding/Disarm" target="_blank" rel="noopener">Disarm</a><a class="third-party-link" href="https://github.com/capstone-engine/capstone" target="_blank" rel="noopener">Capstone</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>Unity 2022.3.62f3 (Unity Technologies)</strong><span class="third-party-license">termos Unity</span></div><small>Bibliotecas de referência e libunity originais, sem alterações</small><div class="third-party-actions"><a class="third-party-link" href="https://unity.com/legal/terms-of-service" target="_blank" rel="noopener">termos Unity</a></div></div></div><p class="third-party-footnote">* O conjunto de ferramentas pode conter dependências com licenças próprias. A inclusão de um crédito não significa, por si só, que o componente esteja instalado ou que um mod tenha sido carregado.</p></section>`;
   }
   function profile() {
+    if (window.SunDashDesktop) {
+      const detected = state.desktopDetectedSource;
+      const sourceLabel = detected ? detected.label : "Não detectado";
+      const sourceHelp = state.desktopDetectionLoading ? "Verificando as instalações disponíveis…" : detected ? "Esta é a loja/versão de instalação que o SunDash selecionou para iniciar o Among Us." : "Nenhuma instalação foi encontrada. Verifique se o Among Us está instalado pela Steam, Epic Games ou Xbox / Microsoft Store.";
+      return `<section class="panel profile-panel"><p class="eyebrow">DETECÇÃO DO JOGO</p><h3>Perfil</h3><div class="settings-row"><div><strong>Among Us detectado por</strong><small>${escapeHtml(sourceHelp)}</small><span class="tag" style="display:inline-flex;margin-top:9px">${escapeHtml(sourceLabel)}</span></div><button class="button-secondary" id="profile-refresh-game" type="button">${state.desktopDetectionLoading ? "Verificando…" : "Atualizar detecção"}</button></div></section>`;
+    }
     const linkReceived = localStorage.getItem("sundash-account-link-ack-v2") === "1" && !!localStorage.getItem("sundash-account-link-store");
     const platform = localStorage.getItem("sundash-account-link-store") || "";
     const statusLabel = linkReceived ? `RETORNO RECEBIDO · ${escapeHtml(platform.toUpperCase())} · NÃO VERIFICADO` : "NÃO CONECTADA";
@@ -584,6 +610,8 @@
     const views = state.area === "guest" ? {"Início":home,"Download":downloads,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : (isHost ? {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Sugestões":hostSuggestions,"Solicitações":requests});
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.go === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.go); }));
+    const refreshDesktopProfile = $("#profile-refresh-game");
+    if (refreshDesktopProfile) refreshDesktopProfile.addEventListener("click", refreshDesktopProfileDetection);
     const connectAccount = $("#profile-connect-account");
     if (connectAccount) connectAccount.addEventListener("click", () => {
       if (window.SunDashNative && typeof window.SunDashNative.openInnerslothAccounts === "function") window.SunDashNative.openInnerslothAccounts();
@@ -814,7 +842,7 @@
           notify("Use o APK SunDash no Android para abrir o jogo pelo launcher.");
         }
       }catch(error){if(status)status.textContent="Não foi possível abrir o jogo neste dispositivo.";notify("Falha ao abrir Among Us.");}
-      finally{if(window.SunDashDesktop)setTimeout(hideDashKoreLaunching,1100);launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
+      finally{if(window.SunDashDesktop)setTimeout(hideDashKoreLaunching,350);launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
     }
 
     const stopGame = event.target.closest("#stop-among-us");
