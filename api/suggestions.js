@@ -43,6 +43,27 @@ module.exports = async (req, res) => {
       return res.status(503).json({ error: "Não foi possível salvar agora. Tente novamente." });
     }
   }
+  if (req.method === "DELETE" && req.body && req.body.action === "deleteReply") {
+    const role = requireRole(req, ["admin", "host"]);
+    if (!role) return res.status(403).json({ error: "Somente o Administrador ou o Host pode apagar respostas." });
+    const id = String(req.body.id || "");
+    const replyId = String(req.body.replyId || "");
+    if (!/^[a-f0-9-]{36}$/i.test(id) || !/^[a-f0-9-]{36}$/i.test(replyId)) return res.status(400).json({ error: "Mensagem inválida." });
+    try {
+      const item = await readSuggestion(id);
+      if (!item) return res.status(404).json({ error: "Sugestão não encontrada." });
+      const replies = Array.isArray(item.replies) ? item.replies : [];
+      const reply = replies.find(entry => entry.id === replyId);
+      if (!reply) return res.status(404).json({ error: "Resposta não encontrada." });
+      if (role !== "host" && reply.role !== "admin") return res.status(403).json({ error: "O Administrador só pode apagar as próprias respostas. O Host pode apagar respostas de ambos." });
+      item.replies = replies.filter(entry => entry.id !== replyId);
+      await put("suggestions/" + id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });
+      return res.status(200).json({ ok: true, suggestion: item });
+    } catch (error) {
+      console.error("Could not delete suggestion reply", error);
+      return res.status(503).json({ error: "Não foi possível apagar a resposta agora." });
+    }
+  }
   if (req.method === "DELETE") {
     if (requireRole(req, ["host"]) !== "host") return res.status(403).json({error:"Somente o Host pode apagar sugestões."});
     const id = String((req.body && req.body.id) || "");
