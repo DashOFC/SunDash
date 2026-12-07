@@ -1,9 +1,9 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const state = { area: "guest", tab: "Início", suggestionMode: null, updateRequired: null, updateOverlayOpen: false, suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, modsError: "", modsWarning: 0, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
-  const guestTabs = ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
+  const guestTabs = window.SunDashNative || window.SunDashDesktop ? ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"] : ["Início", "Download", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
-  const icons = {"Início":"⌂","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦","Diagnósticos":"⌕"};
+  const icons = {"Início":"⌂","Download":"⬇","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦","Diagnósticos":"⌕"};
   const navigation = $("#navigation");
   const content = $("#content");
   const title = $("#page-title");
@@ -274,8 +274,11 @@
     navigation.innerHTML = tabs().map(tab => `<button class="nav-button ${state.tab === tab ? "active" : ""}" data-tab="${tab}"><span class="nav-icon">${icons[tab] || "•"}</span>${tab}</button>`).join("");
     navigation.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.tab === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.tab); }));
   }
+  function downloads() {
+    return `<section class="panel download-page"><p class="eyebrow">DOWNLOAD OFICIAL</p><h2>Escolha sua plataforma</h2><p>Baixe a versão do SunDash feita para o seu dispositivo.</p><div class="download-platforms"><article class="download-platform"><span class="download-platform-icon">▣</span><h3>SunDash para PC</h3><p>Windows 10 e Windows 11 · Instalador .exe · 64 bits</p><a class="button-primary" href="https://github.com/DashOFC/SunDash/releases/download/desktop-latest/SunDash-Setup.exe">Baixar para PC</a></article><article class="download-platform"><span class="download-platform-icon">▯</span><h3>SunDash Mobile</h3><p>Android · APK · ARM64</p><a class="button-secondary" href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk">Baixar para Mobile</a></article></div><p class="form-note download-note">Escolha a versão correspondente ao seu aparelho. O instalador de PC não é um APK.</p></section>`;
+  }
   function home() {
-    return `<section class="hero"><p class="eyebrow">SUA COMUNIDADE, SEU ESPAÇO</p><h2>Bem-vindo ao <span class="cyan">SunDash</span> ☀</h2><p>Um espaço para descobrir novidades, acompanhar mods e compartilhar ideias com a comunidade. O projeto está começando — fique por perto!</p><div class="hero-actions"><button class="button-primary" data-go="Mods">Explorar mods <span aria-hidden="true">→</span></button><button class="button-secondary" data-go="Sugestões">Enviar sugestão</button><button class="button-primary site-download-cta" data-open-download type="button">⬇ Download</button><div class="download-overlay" id="download-overlay" hidden><section class="download-dialog" role="dialog" aria-modal="true" aria-labelledby="download-title"><button class="download-close" data-close-download type="button" aria-label="Fechar">×</button><p class="eyebrow">ESCOLHA SUA PLATAFORMA</p><h2 id="download-title">Baixar SunDash</h2><p>Selecione a versão para o seu dispositivo.</p><div class="download-platforms"><article class="download-platform"><span class="download-platform-icon">▣</span><h3>PC</h3><p>Windows 10 e Windows 11 · Instalador .exe</p><a class="button-primary" href="https://github.com/DashOFC/SunDash/releases/download/desktop-latest/SunDash-Setup.exe">Baixar para PC</a></article><article class="download-platform"><span class="download-platform-icon">▯</span><h3>Mobile</h3><p>Android · APK ARM64</p><a class="button-secondary" href="https://github.com/DashOFC/SunDash/releases/download/latest-apk/app-debug.apk">Baixar para Mobile</a></article></div></section></div></div></section>
+    return `<section class="hero"><p class="eyebrow">SUA COMUNIDADE, SEU ESPAÇO</p><h2>Bem-vindo ao <span class="cyan">SunDash</span> ☀</h2><p>Um espaço para descobrir novidades, acompanhar mods e compartilhar ideias com a comunidade. O projeto está começando — fique por perto!</p><div class="hero-actions"><button class="button-primary" data-go="Mods">Explorar mods <span aria-hidden="true">→</span></button><button class="button-secondary" data-go="Sugestões">Enviar sugestão</button><button class="button-primary site-download-cta" data-go="Download" type="button">⬇ Download</button></div></section>
     <div class="section-heading"><div><h2>Seu painel</h2><p>Um resumo rápido da comunidade SunDash.</p></div></div>
     <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong id="sundash-version">1.3.4</strong><span>Versão do SunDash</span></article></div>
     <section class="panel"><h3>Novidades</h3><p>Estamos preparando o espaço para receber os primeiros mods e ideias da comunidade. Use a aba <b>Mods</b> para acompanhar as publicações e <b>Sugestões</b> para mandar sua ideia.</p></section>`;
@@ -541,7 +544,7 @@
     }
     kicker.textContent = inAdminPanel ? (isHost ? "PAINEL DO HOST" : "PAINEL DO ADMINISTRADOR") : "BEM-VINDO AO SUNDASH";
     title.textContent = state.tab;
-    const views = state.area === "guest" ? {"Início":home,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : (isHost ? {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Sugestões":hostSuggestions,"Solicitações":requests});
+    const views = state.area === "guest" ? {"Início":home,"Download":downloads,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : (isHost ? {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Sugestões":hostSuggestions,"Solicitações":requests});
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.go === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.go); }));
     const connectAccount = $("#profile-connect-account");
@@ -675,9 +678,6 @@
     
   }
   document.addEventListener("click", async event => {
-    const openDownload = event.target.closest("[data-open-download]");
-    if (openDownload) { const overlay = $("#download-overlay"); if (overlay) overlay.hidden = false; return; }
-    if (event.target.closest("[data-close-download]") || event.target.id === "download-overlay") { const overlay = $("#download-overlay"); if (overlay) overlay.hidden = true; return; }
     const desktopCheck = event.target.closest("#desktop-check-updates");
     if (desktopCheck) {
       if (!window.SunDashDesktop || typeof window.SunDashDesktop.checkForUpdates !== "function") { notify("A verificação de atualizações está disponível no aplicativo para PC."); return; }
