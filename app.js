@@ -243,6 +243,30 @@
     toast.textContent = message; toast.classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
   }
+  function confirmSunDash(message, titleText = "Confirmar ação") {
+    return new Promise(resolve => {
+      const overlay = document.createElement("div");
+      overlay.className = "sundash-confirm-overlay";
+      overlay.innerHTML = `<section class="sundash-confirm-card" role="dialog" aria-modal="true" aria-labelledby="sundash-confirm-title">
+        <div class="sundash-confirm-icon">!</div>
+        <p class="sundash-confirm-kicker">SUNDASH · CONFIRMAÇÃO</p>
+        <h2 id="sundash-confirm-title">${escapeHtml(titleText)}</h2>
+        <p class="sundash-confirm-message">${escapeHtml(message)}</p>
+        <div class="sundash-confirm-actions">
+          <button type="button" class="button-secondary sundash-confirm-cancel">Cancelar</button>
+          <button type="button" class="button-primary sundash-confirm-accept">Apagar mensagem</button>
+        </div>
+      </section>`;
+      document.body.appendChild(overlay);
+      let settled = false;
+      const finish = value => { if (settled) return; settled = true; overlay.classList.add("closing"); setTimeout(() => overlay.remove(), 140); resolve(value); };
+      overlay.querySelector(".sundash-confirm-cancel").addEventListener("click", () => finish(false));
+      overlay.querySelector(".sundash-confirm-accept").addEventListener("click", () => finish(true));
+      overlay.addEventListener("click", event => { if (event.target === overlay) finish(false); });
+      overlay.addEventListener("keydown", event => { if (event.key === "Escape") finish(false); });
+      overlay.querySelector(".sundash-confirm-cancel").focus();
+    });
+  }
   function tabs() { return state.area === "guest" ? guestTabs : hostTabs; }
   function setTab(tab) { state.tab = tab; render(); }
   function renderNav() {
@@ -534,7 +558,7 @@
     if (refreshSuggestions) refreshSuggestions.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); });
     content.querySelectorAll("[data-delete-suggestion]").forEach(button => button.addEventListener("click", async () => {
       const id = button.dataset.deleteSuggestion;
-      if (!id || !window.confirm("Apagar esta sugestão permanentemente?")) return;
+      if (!id || !(await confirmSunDash("Esta sugestão será removida para todos e não poderá ser recuperada.", "Apagar sugestão?"))) return;
       button.disabled = true;
       button.textContent = "Apagando…";
       try {
@@ -677,7 +701,7 @@
       if (!adminAuthenticated || !["admin","host"].includes(userRole)) { notify("Apenas Host e Administrador podem apagar respostas."); return; }
       const id = deleteReplyButton.dataset.deleteReply;
       const replyId = deleteReplyButton.dataset.replyId;
-      if (!id || !replyId || !confirm("Apagar esta resposta oficial?")) return;
+      if (!id || !replyId || !(await confirmSunDash("Esta resposta oficial será removida para todos.", "Apagar resposta?"))) return;
       deleteReplyButton.disabled = true; deleteReplyButton.textContent = "Apagando…";
       try {
         const response = await fetch("/api/suggestions", {method:"DELETE",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"deleteReply",id,replyId})});
@@ -695,7 +719,7 @@
     if (deleteButton) {
       if (!adminAuthenticated || userRole !== "host") { notify("Apenas o Host pode apagar mensagens."); return; }
       const id = deleteButton.getAttribute("data-delete-suggestion");
-      if (!id || !confirm("Tem certeza de que deseja apagar esta sugestão?")) return;
+      if (!id || !(await confirmSunDash("Esta sugestão será removida para todos e não poderá ser recuperada.", "Apagar sugestão?"))) return;
       deleteButton.disabled = true; deleteButton.textContent = "Apagando…";
       try {
         const response = await fetch("/api/suggestions", {method:"DELETE",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
