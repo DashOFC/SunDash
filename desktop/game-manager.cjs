@@ -145,7 +145,7 @@ async function walkFiles(root) {
 }
 
 class GameManager {
-  constructor({ app, shell, dialog, onLoaderDownloadStatus }) { this.app = app; this.shell = shell; this.dialog = dialog; this.onLoaderDownloadStatus = typeof onLoaderDownloadStatus === "function" ? onLoaderDownloadStatus : () => {}; this.loaderDownloadPromise = null; this.loaderDownloadState = { status: "waiting", percent: 0, message: "O download do BepInEx será iniciado." }; }
+  constructor({ app, shell, dialog, onLoaderDownloadStatus }) { this.app = app; this.shell = shell; this.dialog = dialog; this.onLoaderDownloadStatus = typeof onLoaderDownloadStatus === "function" ? onLoaderDownloadStatus : () => {}; this.loaderDownloadPromise = null; this.launchCancellationRequested = false; this.loaderDownloadState = { status: "waiting", percent: 0, message: "O download do BepInEx será iniciado." }; }
   async getPreferences() {
     return safeJson(await fsp.readFile(path.join(this.app.getPath("userData"), "game-preferences.json"), "utf8").catch(() => "{}"), {});
   }
@@ -321,7 +321,13 @@ class GameManager {
     } finally { await fsp.rm(stage, { recursive: true, force: true }).catch(() => {}); }
   }
   async openAmongUs(payload) {
-    const info = await this.detectInstallations(), prefs = await this.getPreferences();
+    this.launchCancellationRequested = false;
+    const cancelled = () => this.launchCancellationRequested
+      ? { status: "cancelled", message: "Inicialização interrompida. O Among Us não foi aberto." }
+      : null;
+    const info = await this.detectInstallations();
+    if (cancelled()) return cancelled();
+    const prefs = await this.getPreferences();
     const game = info.installed.find(item => item.source === (prefs.preferredSource || info.selected)) || info.installed[0];
     if (!game) return { status: "not-installed", message: info.message };
     const selected = safeJson(payload || "[]", []);
@@ -331,12 +337,16 @@ class GameManager {
         try { await this.installBepInEx(); }
         catch (error) { return { status: "loader-install-failed", source: game.source, message: error.message || "Não foi possível instalar o BepInEx nesta instalação." }; }
       }
+      if (cancelled()) return cancelled();
       const modResult = await this.installSelectedMods(game, JSON.stringify(selected));
+      if (cancelled()) return cancelled();
       return this.launchDetectedGame(game, modResult.message);
     }
+    if (cancelled()) return cancelled();
     return this.launchDetectedGame(game, "Among Us será iniciado sem mods selecionados.");
   }
   async stopAmongUs() {
+    this.launchCancellationRequested = true;
     if (process.platform !== "win32") return { status: "unsupported", message: "Parar o processo do jogo está disponível no Windows." };
     const names = ["Among Us.exe", "AmongUs.exe"];
     let stopped = false;
