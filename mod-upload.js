@@ -9,7 +9,8 @@ document.addEventListener("submit", async (event) => {
   const detail = form.querySelector("#mod-detail").value.trim();
   const version = form.querySelector("#mod-version").value.trim() || "—";
   const kind = form.querySelector("#mod-kind").value;
-  const platforms = Array.from(form.querySelector("#mod-platforms")?.selectedOptions || []).map(option => option.value);
+  const platformChoice = form.querySelector("#mod-platforms")?.value || "android";
+  const platforms = platformChoice === "both" ? ["android","windows"] : [platformChoice];
   const button = form.querySelector('button[type="submit"]');
   const note = form.querySelector("#upload-status");
   if (!file || !name || !detail || !platforms.length) { if(note) note.textContent = "Preencha os campos, escolha o arquivo e selecione ao menos uma plataforma."; return; }
