@@ -6,7 +6,13 @@ try {
 
 contextBridge.exposeInMainWorld("SunDashDesktop", {
   checkForUpdates: () => ipcRenderer.invoke("sundash:check-for-updates"),
-  openAmongUs: () => ipcRenderer.invoke("sundash:open-among-us"),
+  getGameInstallInfo: () => ipcRenderer.invoke("sundash:get-game-install-info"),
+  setPreferredGame: (source) => ipcRenderer.invoke("sundash:set-preferred-game", source),
+  getLoaderStatus: () => ipcRenderer.invoke("sundash:get-loader-status"),
+  installBepInEx: () => ipcRenderer.invoke("sundash:install-bepinex"),
+  openAmongUs: (selectedModsJson = "[]") => ipcRenderer.invoke("sundash:open-among-us", selectedModsJson),
+  exportDiagnostics: () => ipcRenderer.invoke("sundash:export-diagnostics"),
+  openInnerslothAccounts: () => ipcRenderer.invoke("sundash:open-innersloth-accounts"),
   onUpdateStatus: (callback) => {
     if (typeof callback !== "function") return () => {};
     const listener = (_event, payload) => callback(payload);
