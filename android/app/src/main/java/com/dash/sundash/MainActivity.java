@@ -1,6 +1,7 @@
 package com.dash.sundash;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.webkit.WebChromeClient;
@@ -382,6 +383,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String openAmongUs() {
             return startAmongUsWithMods("[]");
+        }
+
+        @JavascriptInterface
+        public String stopAmongUs() {
+            try {
+                ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                if (manager != null) {
+                    manager.killBackgroundProcesses("com.innersloth.spacemafia");
+                }
+                SunDashDiagnostics.mark(MainActivity.this, "stop_game_requested", "Requested Android to stop Among Us while it is in the background");
+                return "stop_requested";
+            } catch (Exception error) {
+                SunDashDiagnostics.mark(MainActivity.this, "stop_game_error", error.toString());
+                return "stop_failed";
+            }
         }
 
         @JavascriptInterface
