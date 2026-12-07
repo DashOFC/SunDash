@@ -323,7 +323,7 @@
     const intro = desktop ? "O SunDash detecta a instalação do Among Us na Steam, Epic Games ou Xbox / Microsoft Store." : "Confira os mods selecionados e abra o Among Us instalado neste dispositivo.";
     const status = desktop ? "Use Configurações para detectar a loja, escolher a instalação e verificar o BepInEx Windows." : "O SunDash prepara o FusionCore e instala os plugins selecionados antes de iniciar o jogo. Se o loader falhar, o launcher tentará abrir o Among Us oficial sem mods.";
     const compatibility = desktop ? "O PC precisa de BepInEx IL2CPP x64 e plugins .NET compatíveis com a versão Windows do jogo. Os mods Android ARM64 não funcionam no Windows; o pacote BepInEx enviado será integrado para instalação automática." : "Somente plugins compatíveis com Android ARM64, Unity IL2CPP, FusionCore/BepInEx e a versão instalada do jogo podem funcionar. DLLs de Windows não são automaticamente compatíveis.";
-    return `<section class="hero play-hero"><p class="eyebrow">CENTRAL DE JOGO</p><h2>Pronto para jogar?</h2><p>${intro}</p><div class="hero-actions"><button class="button-primary" id="launch-among-us" type="button">▶ Abrir Among Us</button><button class="button-secondary" data-go="Mods" type="button">Gerenciar mods</button></div><p id="launch-status" class="form-note" style="margin-top:14px">${status}</p><p class="form-note">${compatibility}</p></section><section class="panel"><h3>Mods ativados · ${active.length}</h3>${list(active,true)}</section><section class="panel"><h3>Mods desativados</h3>${list(inactive,false)}</section>`;
+    return `<section class="hero play-hero"><p class="eyebrow">CENTRAL DE JOGO</p><h2>Pronto para jogar?</h2><p>${intro}</p><div class="hero-actions"><button class="button-primary" id="launch-among-us" type="button">▶ Abrir Among Us</button><button class="button-secondary" id="stop-among-us" type="button">■ Parar</button><button class="button-secondary" data-go="Mods" type="button">Gerenciar mods</button></div><p id="launch-status" class="form-note" style="margin-top:14px">${status}</p><p class="form-note">${compatibility}</p></section><section class="panel"><h3>Mods ativados · ${active.length}</h3>${list(active,true)}</section><section class="panel"><h3>Mods desativados</h3>${list(inactive,false)}</section>`;
   }
   async function loadMods(force = false) {
     if (state.modsLoading || (state.modsLoaded && !force)) return;
@@ -559,7 +559,7 @@
         hostAreaButton.setAttribute("aria-pressed", String(inAdminPanel && isHost));
       }
       adminAreaButton.setAttribute("aria-pressed", String(inAdminPanel && !isHost));
-      adminAreaButton.textContent = inAdminPanel ? (isHost ? "Administrador" : "Administrador") : "Administração";
+      adminAreaButton.textContent = "Admin";
       const roleActions = $("#role-session-actions");
       const roleSwitchToggle = $("#role-switch-toggle");
       if (roleActions) {
@@ -804,6 +804,37 @@
         }
       }catch(error){if(status)status.textContent="Não foi possível abrir o jogo neste dispositivo.";notify("Falha ao abrir Among Us.");}
       finally{if(window.SunDashDesktop)setTimeout(hideDashKoreLaunching,1100);launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
+    }
+
+    const stopGame = event.target.closest("#stop-among-us");
+    if (stopGame) {
+      stopGame.disabled = true;
+      stopGame.textContent = "Parando…";
+      try {
+        let result = "stop_requested";
+        if (window.SunDashDesktop && typeof window.SunDashDesktop.stopAmongUs === "function") {
+          const response = await window.SunDashDesktop.stopAmongUs();
+          result = response && response.status ? response.status : "stop_failed";
+          if (response && response.message) notify(response.message);
+        } else if (window.SunDashNative && typeof window.SunDashNative.stopAmongUs === "function") {
+          result = window.SunDashNative.stopAmongUs();
+        } else {
+          notify("A opção de parar não está disponível nesta versão do launcher.");
+          stopGame.disabled = false;
+          stopGame.textContent = "■ Parar";
+          return;
+        }
+        state.tab = "Início";
+        render();
+        if (result === "stopped" || result === "stop_requested") notify("Among Us interrompido. Voltando ao menu do SunDash.");
+        else if (result === "not-running") notify("O Among Us não estava em execução. Voltando ao menu.");
+        else notify("Não foi possível parar o Among Us; voltando ao menu do SunDash.");
+      } catch (error) {
+        notify(error && error.message ? error.message : "Falha ao parar o Among Us.");
+        stopGame.disabled = false;
+        stopGame.textContent = "■ Parar";
+      }
+      return;
     }
 
     const refreshMods = event.target.closest("#refresh-mods");
