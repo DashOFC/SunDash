@@ -1,0 +1,49 @@
+name: Build SunDash for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build-desktop.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout SunDash
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Build Windows installer
+        working-directory: desktop
+        run: npm run dist
+
+      - name: Create desktop release if needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if ! gh release view desktop-latest >/dev/null 2>&1; then
+            gh release create desktop-latest --title "SunDash para Windows (mais recente)" --notes "Instalador Windows 10/11 do SunDash Desktop. Esta versão usa o launcher web do SunDash e recebe atualizações pelo próprio aplicativo."
+          fi
+
+      - name: Publish installer and update metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release upload desktop-latest desktop/dist/SunDash-Setup.exe desktop/dist/latest.yml desktop/dist/SunDash-Setup.exe.blockmap --clobber
