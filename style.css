@@ -316,3 +316,16 @@ html.desktop-app .site-download-cta{display:none!important}
 .dashkore-launch-caption{margin-top:10px;color:#9bb0c8;font:500 11px/1.5 'DM Sans',sans-serif}
 @keyframes dashkore-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.dashkore-launch-spinner{animation:none}}
+
+
+/* Admin identity chooser */
+.admin-identity-options{display:grid;gap:12px;margin-top:22px}
+.admin-identity-option{display:flex;align-items:center;justify-content:space-between;width:100%;padding:17px 19px;border:1px solid rgba(94,211,237,.32);border-radius:14px;background:linear-gradient(110deg,#132b43,#0c1a2d);color:#eff9ff;font:700 15px 'DM Sans',sans-serif;text-align:left;cursor:pointer;transition:transform .16s ease,border-color .16s ease,background .16s ease}
+.admin-identity-option:hover{transform:translateY(-1px);border-color:#65deef;background:linear-gradient(110deg,#183a55,#10233a)}
+.admin-identity-option span{color:#67dff0;font-size:20px}
+.admin-identity-card h2{line-height:1.25}
+@media(max-width:560px){.admin-identity-card{width:min(100%,440px)}}
+
+/* Hide the native right-side scrollbar in the Windows desktop app while preserving scroll. */
+html.desktop-app,html.desktop-app body{scrollbar-width:none!important;-ms-overflow-style:none!important}
+html.desktop-app::-webkit-scrollbar,html.desktop-app body::-webkit-scrollbar,html.desktop-app *::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}
