@@ -252,9 +252,9 @@ html.native-app .sundash-confirm-card{width:min(100%,390px);padding:25px 19px 20
 
 
 /* Ações de sessão separadas da seleção de cargo */
-.role-session-actions{display:grid;grid-template-columns:1fr;gap:7px;margin:9px 3px 2px;padding-top:9px;border-top:1px solid rgba(125,160,190,.2)}
+.switcher{flex-wrap:wrap}.switcher .role-session-actions{flex:0 0 100%;width:100%;display:grid;grid-template-columns:1fr;gap:7px;margin:5px 3px 2px;padding-top:9px;border-top:1px solid rgba(125,160,190,.2)}
 .role-session-actions[hidden],.role-switch-options[hidden]{display:none!important}
-.role-session-button{width:100%;padding:8px 10px;border:1px solid #35516d;border-radius:9px;background:#102238;color:#d8e8f8;font:700 11px/1.3 inherit;cursor:pointer}
+.role-session-button{width:100%;padding:8px 10px;border:1px solid #35516d;border-radius:9px;background:#102238;color:#d8e8f8;font:700 11px/1.3 'DM Sans',sans-serif;cursor:pointer}
 .role-session-button:hover{border-color:#58d8eb;background:#16334b}
 .role-session-button:first-child{border-color:rgba(220,105,115,.42);color:#ffb2b8}
 .role-switch-options{display:grid;grid-template-columns:1fr 1fr;gap:6px}
