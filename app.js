@@ -393,8 +393,16 @@
     return publicSuggestionsList("Sugestões da comunidade", true);
   }
   function publicSuggestionsList(heading, allowDelete = false) {
-    const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => `<article class="list-item"><span class="tag">SUGESTÃO DA COMUNIDADE</span><strong>${escapeHtml(s.name || "Visitante")}</strong><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small>${allowDelete ? `<button class="button-secondary suggestion-delete" type="button" data-delete-suggestion="${escapeHtml(s.id)}">Apagar mensagem</button>` : ""}</article>`).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Nenhuma sugestão ainda</h3><p>Quando alguém enviar uma ideia, ela aparecerá aqui para todos.</p></div>`;
-    return `<div class="section-heading"><div><h2>${heading}</h2><p>Todos podem ver as ideias enviadas pela comunidade.</p></div><button class="button-secondary" id="refresh-suggestions" type="button">Atualizar</button></div>${items}`;
+    const canReply = adminAuthenticated && (userRole === "admin" || userRole === "host");
+    const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => {
+      const replies = Array.isArray(s.replies) ? s.replies : [];
+      return `<article class="list-item suggestion-card"><span class="tag">SUGESTÃO DA COMUNIDADE</span><strong>${escapeHtml(s.name || "Visitante")}</strong><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small>
+        ${replies.length ? `<div class="suggestion-replies">${replies.map(reply => `<div class="suggestion-reply ${reply.role === "host" ? "host-reply" : "admin-reply"}"><strong>${reply.role === "host" ? "✦ HOST RESPONDEU" : "✦ ADMINISTRADOR RESPONDEU"}</strong><p>${escapeHtml(reply.text)}</p><small>${reply.createdAt ? new Date(reply.createdAt).toLocaleString("pt-BR") : ""}</small></div>`).join("")}</div>` : ""}
+        ${canReply ? `<button class="button-secondary suggestion-reply-open" type="button" data-reply-suggestion="${escapeHtml(s.id)}">↩ Responder</button><form class="suggestion-reply-form" data-reply-form="${escapeHtml(s.id)}" hidden><label>Resposta como ${userRole === "host" ? "HOST" : "ADMINISTRADOR"}</label><textarea name="message" maxlength="1200" minlength="2" required placeholder="Escreva uma resposta para esta ideia..."></textarea><div class="suggestion-reply-actions"><button class="button-primary" type="submit">Publicar resposta</button><button class="button-secondary" type="button" data-cancel-reply>Cancelar</button></div></form>` : ""}
+        ${allowDelete ? `<button class="button-secondary suggestion-delete" type="button" data-delete-suggestion="${escapeHtml(s.id)}">Apagar mensagem</button>` : ""}
+      </article>`;
+    }).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Nenhuma sugestão ainda</h3><p>Quando alguém enviar uma ideia, ela aparecerá aqui para todos.</p></div>`;
+    return `<div class="section-heading"><div><h2>${heading}</h2><p>Todos podem ver as ideias e as respostas oficiais. Somente Host e Administrador podem responder.</p></div><button class="button-secondary" id="refresh-suggestions" type="button">Atualizar</button></div>${items}`;
   }
   async function loadAdminSuggestions() {
     try {
@@ -503,6 +511,25 @@
     }));
     if (state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
     if (userRole === "host" && state.tab === "Diagnósticos" && !state.diagnosticsLoaded) loadDiagnostics();
+    content.querySelectorAll("[data-reply-suggestion]").forEach(button => button.addEventListener("click", () => {
+      if (!adminAuthenticated || !["admin","host"].includes(userRole)) { notify("Somente Host e Administrador podem responder."); return; }
+      const form = content.querySelector('[data-reply-form="' + button.dataset.replySuggestion + '"]');
+      if (form) { form.hidden = !form.hidden; if (!form.hidden) form.querySelector("textarea").focus(); }
+    }));
+    content.querySelectorAll("[data-cancel-reply]").forEach(button => button.addEventListener("click", () => { const form=button.closest("form"); if(form) form.hidden=true; }));
+    content.querySelectorAll("[data-reply-form]").forEach(form => form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!adminAuthenticated || !["admin","host"].includes(userRole)) { notify("Acesso negado."); return; }
+      const textarea=form.querySelector("textarea"), submit=form.querySelector('button[type="submit"]'), message=textarea.value.trim();
+      if(message.length<2 || message.length>1200){notify("A resposta deve ter entre 2 e 1.200 caracteres.");return;}
+      submit.disabled=true; submit.textContent="Publicando…";
+      try {
+        const response=await fetch("/api/suggestions",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reply",id:form.dataset.replyForm,message})});
+        const data=await response.json(); if(!response.ok) throw new Error(data.error || "Não foi possível responder.");
+        state.suggestions=state.suggestions.map(item=>item.id===data.suggestion.id?data.suggestion:item);
+        render(); notify("Resposta publicada para toda a comunidade.");
+      } catch(error) { submit.disabled=false; submit.textContent="Publicar resposta"; notify(error.message || "Falha ao publicar resposta."); }
+    }));
     const refreshSuggestions = $("#refresh-suggestions");
     if (refreshSuggestions) refreshSuggestions.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); });
     content.querySelectorAll("[data-delete-suggestion]").forEach(button => button.addEventListener("click", async () => {
