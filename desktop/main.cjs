@@ -124,15 +124,17 @@ ipcMain.handle("sundash:check-for-updates", () => checkForUpdates());
 ipcMain.handle("sundash:get-game-install-info", () => gameManager.detectInstallations());
 ipcMain.handle("sundash:set-preferred-game", (_event, source) => gameManager.setPreferredGame(source));
 ipcMain.handle("sundash:get-loader-status", () => gameManager.getLoaderStatus());
+ipcMain.handle("sundash:get-bepinex-download-status", () => gameManager.getBepInExDownloadStatus());
 ipcMain.handle("sundash:install-bepinex", () => gameManager.installBepInEx());
 ipcMain.handle("sundash:open-among-us", (_event, selectedModsJson) => gameManager.openAmongUs(selectedModsJson));
 ipcMain.handle("sundash:export-diagnostics", () => gameManager.exportDiagnostics(mainWindow));
 ipcMain.handle("sundash:open-innersloth-accounts", () => shell.openExternal("https://accounts.innersloth.com/account-management"));
 
 app.whenReady().then(() => {
-  gameManager = new GameManager({ app, shell, dialog });
+  gameManager = new GameManager({ app, shell, dialog, onLoaderDownloadStatus: (status) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("sundash:bepinex-download-status", status); } });
   Menu.setApplicationMenu(null);
   createWindow();
+  gameManager.preloadBepInEx().catch(() => {});
   setTimeout(() => {
     if (app.isPackaged) checkForUpdates();
   }, 5000);
