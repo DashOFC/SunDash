@@ -668,8 +668,8 @@
         notify(category==="mod" ? "Sugestão de mod publicada para toda a comunidade!" : "Sugestão publicada para toda a comunidade!");
       } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); }
     }));
-    if ((state.tab === "Mods" || state.tab === "Jogar") && !state.modsLoaded) loadMods();
-    if (state.area !== "guest" && !state.modsLoaded) loadMods();
+    if ((state.tab === "Mods" || state.tab === "Jogar") && !state.modsLoaded && !state.modsLoading && !state.modsError) loadMods();
+    if (state.area !== "guest" && !state.modsLoaded && !state.modsLoading && !state.modsError) loadMods();
     window.addEventListener("sundash:mods-updated", event => { state.mods = event.detail || []; state.modsLoaded = true; notify("Mod publicado no catálogo!"); });
     
   }
