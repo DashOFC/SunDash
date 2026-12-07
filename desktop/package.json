@@ -1,12 +1,13 @@
 {
   "name": "sundash-desktop",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "SunDash desktop launcher for Windows 10 and Windows 11",
   "main": "main.cjs",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis --x64 --publish never"
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "prepare-icon": "node prepare-icon.cjs"
   },
   "dependencies": {
     "electron-updater": "^6.6.2",
@@ -14,7 +15,9 @@
   },
   "devDependencies": {
     "electron": "^39.0.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "png-to-ico": "^2.1.0",
+    "sharp": "^0.34.5"
   },
   "build": {
     "appId": "com.dash.sundash.desktop",
@@ -37,7 +40,8 @@
           ]
         }
       ],
-      "artifactName": "SunDash-Setup.exe"
+      "artifactName": "SunDash-Setup.exe",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
