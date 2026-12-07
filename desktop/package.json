@@ -1,6 +1,6 @@
 {
   "name": "sundash-desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SunDash desktop launcher for Windows 10 and Windows 11",
   "main": "main.cjs",
   "private": true,
@@ -30,7 +30,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "SunDash-Setup.exe"
