@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const state = { area: "guest", tab: "Início", updateRequired: null, updateOverlayOpen: false, suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
+  const state = { area: "guest", tab: "Início", suggestionMode: null, updateRequired: null, updateOverlayOpen: false, suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
   const guestTabs = ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
   const icons = {"Início":"⌂","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦","Diagnósticos":"⌕"};
@@ -268,7 +268,7 @@
     });
   }
   function tabs() { return state.area === "guest" ? guestTabs : hostTabs; }
-  function setTab(tab) { state.tab = tab; render(); }
+  function setTab(tab) { state.tab = tab; if (tab !== "Sugestões") state.suggestionMode = null; render(); }
   function renderNav() {
     navigation.innerHTML = tabs().map(tab => `<button class="nav-button ${state.tab === tab ? "active" : ""}" data-tab="${tab}"><span class="nav-icon">${icons[tab] || "•"}</span>${tab}</button>`).join("");
     navigation.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.tab === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.tab); }));
@@ -316,7 +316,19 @@
     return `<section class="panel suggestion-submit-panel"><p class="eyebrow">${category === "mod" ? "IDEIAS PARA MODS" : "COMUNIDADE"}</p><h3>${heading}</h3><p>${description}</p><form class="form-grid" data-suggestion-form="${category}" style="margin-top:18px"><div class="field"><label>Seu nome</label><input name="author" minlength="2" maxlength="32" pattern=".*\\S.*" required autocomplete="nickname" placeholder="Digite seu nome (2 a 32 caracteres)"></div><div class="field"><label>${category === "mod" ? "Qual mod você sugere?" : "Descrição da sugestão"}</label><textarea name="message" maxlength="600" required placeholder="${placeholder}"></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span class="form-note" role="status">Nome obrigatório (2 a 32 caracteres) e descrição obrigatória.</span></form></section>`;
   }
   function suggestions() {
-    return `${suggestionForm("community", "Compartilhe sua ideia", "Tem uma sugestão para melhorar a comunidade? Escreva abaixo.", "Descreva sua ideia para o SunDash...")}${publicSuggestionsList("Sugestões da comunidade", false, "community")}${suggestionForm("mod", "Sugira um mod", "Quer ver algum mod no catálogo do SunDash? Conte qual mod gostaria de ver e, se quiser, explique o que ele faz.", "Escreva o nome do mod e os detalhes da sua ideia...")}${publicSuggestionsList("Sugestões de mods", false, "mod")}`;
+    if (!state.suggestionMode) {
+      return `<section class="panel suggestion-chooser"><p class="eyebrow">SUNDASH · COMUNIDADE</p><h3>O que você deseja sugerir?</h3><p>Escolha o tipo de sugestão para continuar.</p><div class="suggestion-choice-list">
+        <button type="button" class="suggestion-choice" data-suggestion-choice="community"><span class="suggestion-choice-icon">☀</span><span><strong>Sugestão para o launcher</strong><small>Ideias para melhorar o SunDash, funções, visual e comunidade.</small></span><span class="suggestion-choice-arrow">›</span></button>
+        <div class="suggestion-choice-divider"><span>OU</span></div>
+        <button type="button" class="suggestion-choice" data-suggestion-choice="mod"><span class="suggestion-choice-icon">✦</span><span><strong>Sugestão de mod</strong><small>Indique mods que você gostaria de ver no catálogo.</small></span><span class="suggestion-choice-arrow">›</span></button>
+      </div></section>`;
+    }
+    const isMod = state.suggestionMode === "mod";
+    const heading = isMod ? "Sugestões de mods" : "Sugestões para o launcher";
+    const form = isMod
+      ? suggestionForm("mod", "Sugira um mod", "Quer ver algum mod no catálogo do SunDash? Conte qual mod gostaria de ver e, se quiser, explique o que ele faz.", "Escreva o nome do mod e os detalhes da sua ideia...")
+      : suggestionForm("community", "Compartilhe sua ideia", "Tem uma sugestão para melhorar o SunDash? Escreva abaixo.", "Descreva sua ideia para o SunDash...");
+    return `<div class="section-heading"><div><p class="eyebrow">NOVA SUGESTÃO</p><h2>${heading}</h2></div><button type="button" class="button-secondary" data-suggestion-back>← Voltar</button></div>${form}<div class="suggestion-list-divider"><span>PUBLICAÇÕES DA COMUNIDADE</span></div>${publicSuggestionsList(isMod ? "Sugestões de mods" : "Sugestões da comunidade", false, state.suggestionMode)}`;
   }
   function applyTheme(theme) {
     const selected = theme === "light" ? "light" : "dark";
@@ -627,6 +639,9 @@
     
   }
   document.addEventListener("click", async event => {
+    const suggestionChoice = event.target.closest("[data-suggestion-choice]");
+    if (suggestionChoice) { state.suggestionMode = suggestionChoice.dataset.suggestionChoice; render(); return; }
+    if (event.target.closest("[data-suggestion-back]")) { state.suggestionMode = null; render(); return; }
     const editModButton = event.target.closest("[data-edit-mod]");
     if (editModButton) {
       openModEditor(editModButton.getAttribute("data-edit-mod"));
