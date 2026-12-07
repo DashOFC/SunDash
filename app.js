@@ -519,7 +519,12 @@
       adminAreaButton.setAttribute("aria-pressed", String(inAdminPanel && !isHost));
       adminAreaButton.textContent = inAdminPanel ? (isHost ? "Administrador" : "Administrador") : "Administração";
       const roleActions = $("#role-session-actions");
-      if (roleActions) roleActions.hidden = !adminAuthenticated;
+      const roleSwitchToggle = $("#role-switch-toggle");
+      if (roleActions) {
+        roleActions.hidden = !adminAuthenticated;
+        roleActions.classList.toggle("host-session", adminAuthenticated && isHost);
+      }
+      if (roleSwitchToggle) roleSwitchToggle.hidden = !adminAuthenticated || !isHost;
     }
     kicker.textContent = inAdminPanel ? (isHost ? "PAINEL DO HOST" : "PAINEL DO ADMINISTRADOR") : "BEM-VINDO AO SUNDASH";
     title.textContent = state.tab;
@@ -834,7 +839,7 @@
   }
   adminButton.addEventListener("click", () => {
     if (adminAuthenticated) {
-      if (userRole !== "admin") notify("Use “Trocar de cargo” para mudar para Administrador.");
+      if (userRole !== "admin") notify("Apenas o Host pode trocar de cargo.");
       else { state.area = "admin"; state.tab = "Visão geral"; render(); }
       return;
     }
@@ -842,7 +847,7 @@
   });
   document.querySelector("#host-login")?.addEventListener("click", () => {
     if (adminAuthenticated) {
-      if (userRole !== "host") notify("Use “Trocar de cargo” para mudar para Host.");
+      if (userRole !== "host") notify("Apenas o Host pode trocar de cargo.");
       else { state.area = "host"; state.tab = "Visão geral"; render(); }
       return;
     }
