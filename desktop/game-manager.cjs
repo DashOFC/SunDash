@@ -1,0 +1,322 @@
+const fs = require("node:fs");
+const fsp = require("node:fs/promises");
+const path = require("node:path");
+const os = require("node:os");
+const { spawn, spawnSync } = require("node:child_process");
+const { pipeline } = require("node:stream/promises");
+const { Readable } = require("node:stream");
+const extract = require("extract-zip");
+
+const GAME_APP_ID = "945360";
+const MOD_DOWNLOAD = "https://sundash.vercel.app/api/mod-download?id=";
+const BEPINEX_BUILDS = "https://builds.bepinex.dev/projects/bepinex_be";
+const MAX_MOD_BYTES = 100 * 1024 * 1024;
+const MAX_LOADER_BYTES = 350 * 1024 * 1024;
+
+function safeJson(text, fallback) { try { return JSON.parse(text); } catch (_) { return fallback; } }
+function exists(file) { try { return fs.statSync(file).isFile(); } catch (_) { return false; } }
+function readText(file) { try { return fs.readFileSync(file, "utf8"); } catch (_) { return ""; } }
+function findGameExe(root, hint) {
+  if (!root) return null;
+  const base = path.resolve(root);
+  const candidates = [hint ? path.resolve(base, hint) : null, path.join(base, "Among Us.exe"), path.join(base, "Content", "Among Us.exe"), path.join(base, "AmongUs.exe")].filter(Boolean);
+  return candidates.find(file => file.startsWith(base) && exists(file)) || null;
+}
+function parseSteamLibraries(root) {
+  const result = new Set([root]);
+  const vdf = readText(path.join(root, "steamapps", "libraryfolders.vdf"));
+  for (const match of vdf.matchAll(/"path"\s+"([^"]+)"/g)) result.add(match[1].replace(/\\\\/g, "\\"));
+  return [...result];
+}
+function detectSteam() {
+  const programFiles = process.env.ProgramFiles || "C:\\Program Files";
+  const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const roots = [path.join(programFilesX86, "Steam"), path.join(programFiles, "Steam"), path.join(process.env.LOCALAPPDATA || "", "Programs", "Steam")].filter(root => fs.existsSync(root));
+  const libraries = new Set();
+  for (const root of roots) for (const library of parseSteamLibraries(root)) libraries.add(library);
+  const results = [];
+  for (const library of libraries) {
+    const manifest = readText(path.join(library, "steamapps", "appmanifest_" + GAME_APP_ID + ".acf"));
+    if (!manifest) continue;
+    const installDir = (manifest.match(/"installdir"\s+"([^"]+)"/i) || [])[1] || "Among Us";
+    const root = path.join(library, "steamapps", "common", installDir);
+    const exe = findGameExe(root);
+    if (!exe) continue;
+    const steamExe = roots.map(item => path.join(item, "steam.exe")).find(exists) || null;
+    results.push({ source: "steam", label: "Steam", root, exe, steamExe, appId: GAME_APP_ID, canInstallMods: isWritable(root) });
+  }
+  return results;
+}
+function detectEpic() {
+  const manifests = path.join(process.env.ProgramData || "C:\\ProgramData", "Epic", "EpicGamesLauncher", "Data", "Manifests");
+  let files = [];
+  try { files = fs.readdirSync(manifests).filter(file => file.toLowerCase().endsWith(".item")); } catch (_) {}
+  const results = [];
+  for (const file of files) {
+    const item = safeJson(readText(path.join(manifests, file)), null);
+    if (!item) continue;
+    const text = [item.DisplayName, item.AppName, item.LaunchExecutable, item.InstallLocation].join(" ").toLowerCase();
+    if (!/among.?us|innersloth/.test(text)) continue;
+    const root = item.InstallLocation;
+    const exe = findGameExe(root, item.LaunchExecutable);
+    if (!root || !exe) continue;
+    results.push({ source: "epic", label: "Epic Games", root, exe, appName: String(item.AppName || ""), canInstallMods: isWritable(root) });
+  }
+  return results;
+}
+function runPowerShell(script, env = {}) {
+  const result = spawnSync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], {
+    encoding: "utf8", timeout: 18000, windowsHide: true, env: { ...process.env, ...env }
+  });
+  if (result.error || result.status !== 0) return "";
+  return String(result.stdout || "").trim();
+}
+function detectXboxAndStore() {
+  const results = [];
+  const script = [
+    "$ErrorActionPreference='SilentlyContinue'",
+    "$items = @(Get-AppxPackage | Where-Object { $_.Name -match 'Among.?Us|Innersloth' } | ForEach-Object {",
+    "  $pkg = $_; $manifest = Get-AppxPackageManifest -Package $pkg.PackageFullName",
+    "  $app = $manifest.Package.Applications.Application | Select-Object -First 1",
+    "  [pscustomobject]@{ name=$pkg.Name; version=[string]$pkg.Version; installLocation=$pkg.InstallLocation; packageFamilyName=$pkg.PackageFamilyName; appId=if($app){$pkg.PackageFamilyName + '!' + [string]$app.Id}else{''}; executable=if($app){[string]$app.Executable}else{''} }",
+    "})",
+    "ConvertTo-Json -InputObject $items -Compress -Depth 4"
+  ].join("\n");
+  const appxRaw = runPowerShell(script);
+  let packages = safeJson(appxRaw, []);
+  if (!Array.isArray(packages)) packages = packages ? [packages] : [];
+  for (const pkg of packages) {
+    const root = pkg.installLocation || "";
+    const exe = findGameExe(root, pkg.executable);
+    results.push({ source: "xbox", label: "Xbox / Microsoft Store", root, exe, version: pkg.version || "", appId: pkg.appId || "", packageFamilyName: pkg.packageFamilyName || "", canInstallMods: Boolean(exe && isWritable(root)), protectedPackage: /WindowsApps/i.test(root) });
+  }
+  const programFiles = process.env.ProgramFiles || "C:\\Program Files";
+  const roots = [path.join(programFiles, "XboxGames", "Among Us"), path.join(programFiles, "XboxGames", "AmongUs"), path.join(process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)", "XboxGames", "Among Us")];
+  const volumes = runPowerShell("(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Root }) -join [Environment]::NewLine");
+  for (const volume of volumes.split(/\r?\n/).filter(Boolean)) {
+    roots.push(path.join(volume, "XboxGames", "Among Us"), path.join(volume, "XboxGames", "AmongUs"));
+  }
+  for (const root of new Set(roots)) {
+    const exe = findGameExe(root, "Content\\Among Us.exe");
+    if (exe) results.push({ source: "xbox", label: "Xbox app", root, exe, appId: "", canInstallMods: isWritable(root) });
+  }
+  return results;
+}
+function isWritable(dir) { try { fs.accessSync(dir, fs.constants.W_OK); return true; } catch (_) { return false; } }
+function readPeVersion(exe) {
+  if (!exe) return "";
+  return runPowerShell("try { [System.Diagnostics.FileVersionInfo]::GetVersionInfo($env:SUNDASH_GAME_EXE).ProductVersion } catch { '' }", { SUNDASH_GAME_EXE: exe }).split(/\r?\n/)[0].trim();
+}
+function getManagedAssemblyInfo(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 256 || buffer.toString("ascii", 0, 2) !== "MZ") throw new Error("O arquivo baixado não é uma DLL PE válida.");
+  const pe = buffer.readUInt32LE(0x3c);
+  if (pe < 64 || pe + 24 > buffer.length || buffer.toString("ascii", pe, pe + 4) !== "PE\u0000\u0000") throw new Error("A DLL não contém um cabeçalho PE válido.");
+  const machine = buffer.readUInt16LE(pe + 4);
+  if (![0x14c, 0x8664].includes(machine)) throw new Error("A DLL não é compatível com Windows x64.");
+  const optionalSize = buffer.readUInt16LE(pe + 20), optional = pe + 24, magic = buffer.readUInt16LE(optional);
+  const directories = optional + (magic === 0x10b ? 96 : magic === 0x20b ? 112 : 0);
+  if (!directories || directories + 14 * 8 + 8 > buffer.length) throw new Error("O formato PE da DLL não é reconhecido.");
+  const sectionTable = optional + optionalSize, cliRva = buffer.readUInt32LE(directories + 14 * 8), cliSize = buffer.readUInt32LE(directories + 14 * 8 + 4);
+  if (!cliRva || cliSize < 0x48) throw new Error("O arquivo não é um Assembly .NET gerenciado para BepInEx.");
+  let cliOffset = -1;
+  const sectionCount = buffer.readUInt16LE(pe + 6);
+  for (let i = 0; i < sectionCount; i++) {
+    const at = sectionTable + i * 40;
+    if (at + 40 > buffer.length) break;
+    const virtualSize = buffer.readUInt32LE(at + 8), virtualAddress = buffer.readUInt32LE(at + 12), rawSize = buffer.readUInt32LE(at + 16), rawPointer = buffer.readUInt32LE(at + 20);
+    if (cliRva >= virtualAddress && cliRva < virtualAddress + Math.max(virtualSize, rawSize)) { cliOffset = rawPointer + cliRva - virtualAddress; break; }
+  }
+  if (cliOffset < 0 || cliOffset + 20 > buffer.length) throw new Error("Não foi possível validar o cabeçalho CLR da DLL.");
+  const flags = buffer.readUInt32LE(cliOffset + 16), ilOnly = (flags & 1) !== 0, requires32Bit = (flags & 2) !== 0;
+  if (!ilOnly || requires32Bit) throw new Error("A DLL exige código nativo ou 32 bits e não é compatível com o BepInEx x64.");
+  return { machine: machine === 0x8664 ? "x64" : "AnyCPU", ilOnly: true };
+}
+async function walkFiles(root) {
+  const result = [];
+  async function visit(dir, rel) {
+    for (const entry of await fsp.readdir(dir, { withFileTypes: true })) {
+      const relative = path.join(rel, entry.name), absolute = path.join(dir, entry.name);
+      if (entry.isDirectory()) await visit(absolute, relative);
+      else if (entry.isFile()) result.push({ absolute, relative });
+    }
+  }
+  await visit(root, "");
+  return result;
+}
+
+class GameManager {
+  constructor({ app, shell, dialog }) { this.app = app; this.shell = shell; this.dialog = dialog; }
+  async getPreferences() {
+    return safeJson(await fsp.readFile(path.join(this.app.getPath("userData"), "game-preferences.json"), "utf8").catch(() => "{}"), {});
+  }
+  async setPreferredGame(source) {
+    if (!["steam", "epic", "xbox"].includes(source)) throw new Error("Plataforma inválida.");
+    const prefs = await this.getPreferences(); prefs.preferredSource = source;
+    await fsp.mkdir(this.app.getPath("userData"), { recursive: true });
+    await fsp.writeFile(path.join(this.app.getPath("userData"), "game-preferences.json"), JSON.stringify(prefs, null, 2));
+    return { ok: true, preferredSource: source };
+  }
+  async detectInstallations() {
+    const all = [...detectSteam(), ...detectEpic(), ...detectXboxAndStore()], seen = new Set();
+    const unique = all.filter(item => {
+      const key = path.resolve(item.exe || item.root || item.packageFamilyName || item.source).toLowerCase();
+      if (seen.has(key)) return false; seen.add(key); return true;
+    });
+    for (const item of unique) {
+      item.version = item.version || readPeVersion(item.exe);
+      item.detected = Boolean(item.exe || item.appId);
+      item.canInstallMods = Boolean(item.exe && item.canInstallMods && !item.protectedPackage);
+      item.loader = item.exe ? this.getLoaderStatusFor(item) : { ready: false, components: [] };
+    }
+    const prefs = await this.getPreferences();
+    const preferred = unique.find(item => item.source === prefs.preferredSource) || unique[0] || null;
+    return { installed: unique, selected: preferred ? preferred.source : null, selectedLabel: preferred ? preferred.label : "Não encontrado", gameFound: Boolean(preferred), version: preferred ? preferred.version : "", canInstallMods: Boolean(preferred && preferred.canInstallMods), message: preferred ? (preferred.canInstallMods ? "Among Us detectado e a pasta permite instalação do loader." : "Among Us detectado, mas a pasta protegida/sem permissão não permite instalar mods automaticamente.") : "Among Us não foi encontrado nas bibliotecas Steam, Epic Games ou Xbox/Microsoft Store." };
+  }
+  getLoaderStatusFor(game) {
+    const root = game.root || (game.exe ? path.dirname(game.exe) : ""), core = path.join(root, "BepInEx", "core");
+    const components = [
+      { name: "BepInEx IL2CPP x64", ok: exists(path.join(core, "BepInEx.Unity.IL2CPP.dll")) },
+      { name: "BepInEx Core", ok: exists(path.join(core, "BepInEx.Core.dll")) },
+      { name: "Unity Doorstop (proxy)", ok: exists(path.join(root, "winhttp.dll")) || exists(path.join(root, "version.dll")) },
+      { name: "doorstop_config.ini", ok: exists(path.join(root, "doorstop_config.ini")) },
+      { name: "Pasta BepInEx/plugins", ok: fs.existsSync(path.join(root, "BepInEx", "plugins")) }
+    ];
+    return { ready: components.slice(0, 4).every(item => item.ok), components, root };
+  }
+  async getLoaderStatus() {
+    const info = await this.detectInstallations(), game = info.installed.find(item => item.source === info.selected) || info.installed[0];
+    if (!game) return { ready: false, components: [{ name: "Among Us detectado", ok: false }], message: info.message, game: info };
+    return { ...this.getLoaderStatusFor(game), game: { source: game.source, label: game.label, root: game.root, canInstallMods: game.canInstallMods } };
+  }
+  async installBepInEx() {
+    const info = await this.detectInstallations(), prefs = await this.getPreferences();
+    const game = info.installed.find(item => item.source === (prefs.preferredSource || info.selected)) || info.installed[0];
+    if (!game || !game.exe) throw new Error("Instale o Among Us para PC antes de instalar o BepInEx.");
+    if (!game.canInstallMods) throw new Error("A instalação detectada está em uma pasta protegida ou sem permissão de escrita. Para mods, use uma instalação Steam/Epic ou XboxGames em pasta gravável.");
+    const current = this.getLoaderStatusFor(game);
+    if (current.ready) return { status: "already-installed", message: "BepInEx IL2CPP já está instalado nesta cópia do Among Us.", components: current.components };
+    const work = path.join(this.app.getPath("userData"), "runtime-install"), zipFile = path.join(work, "bepinex-win-x64.zip"), stage = path.join(work, "extracted");
+    await fsp.rm(work, { recursive: true, force: true }); await fsp.mkdir(stage, { recursive: true });
+    try {
+      const page = await fetch(BEPINEX_BUILDS, { signal: AbortSignal.timeout(30000) });
+      if (!page.ok) throw new Error("Não foi possível consultar os builds oficiais do BepInEx.");
+      const html = await page.text();
+      const matches = [...html.matchAll(/href=["']([^"']*BepInEx-Unity\.IL2CPP-win-x64-[^"']+\.zip)["']/gi)];
+      const asset = matches.map(match => new URL(match[1], BEPINEX_BUILDS).href)[0];
+      if (!asset) throw new Error("O site oficial não publicou um pacote BepInEx IL2CPP para Windows x64.");
+      const response = await fetch(asset, { signal: AbortSignal.timeout(120000) });
+      if (!response.ok || !response.body) throw new Error("Não foi possível baixar o pacote oficial do BepInEx.");
+      if (Number(response.headers.get("content-length") || 0) > MAX_LOADER_BYTES) throw new Error("O pacote BepInEx excede o limite de segurança.");
+      await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(zipFile));
+      const zipStat = await fsp.stat(zipFile);
+      if (!zipStat.size || zipStat.size > MAX_LOADER_BYTES) throw new Error("O pacote BepInEx baixado está vazio ou excede o limite.");
+      await extract(zipFile, { dir: stage });
+      const stagedCore = path.join(stage, "BepInEx", "core");
+      if (!exists(path.join(stagedCore, "BepInEx.Unity.IL2CPP.dll")) || !exists(path.join(stagedCore, "BepInEx.Core.dll")) || !(exists(path.join(stage, "winhttp.dll")) || exists(path.join(stage, "version.dll")))) {
+        throw new Error("O ZIP oficial não contém os arquivos esperados do BepInEx IL2CPP e Unity Doorstop. Nada foi copiado para o jogo.");
+      }
+      const files = await walkFiles(stage), conflicts = [];
+      for (const file of files) if (fs.existsSync(path.join(game.root, file.relative))) conflicts.push(file.relative);
+      if (conflicts.length) throw new Error("Já existem arquivos do loader nesta instalação (" + conflicts.slice(0, 4).join(", ") + "). Não sobrescrevi arquivos existentes. Faça backup ou remova a instalação anterior antes de tentar novamente.");
+      for (const file of files) {
+        const target = path.join(game.root, file.relative);
+        await fsp.mkdir(path.dirname(target), { recursive: true });
+        await fsp.copyFile(file.absolute, target, fs.constants.COPYFILE_EXCL);
+      }
+      const verified = this.getLoaderStatusFor(game);
+      if (!verified.ready) throw new Error("A instalação terminou, mas a verificação do BepInEx não confirmou todos os componentes.");
+      return { status: "installed", message: "BepInEx IL2CPP x64 instalado e verificado. Abra o Among Us uma vez para gerar os arquivos iniciais.", components: verified.components };
+    } finally { await fsp.rm(work, { recursive: true, force: true }).catch(() => {}); }
+  }
+  async installSelectedMods(game, payload) {
+    const selected = safeJson(payload || "[]", null);
+    if (!Array.isArray(selected) || selected.length > 100) throw new Error("A seleção de mods é inválida.");
+    const normalized = [], ids = new Set(), names = new Set();
+    for (const mod of selected) {
+      const id = String(mod.id || ""), fileName = String(mod.fileName || "");
+      if (!/^[a-f0-9-]{36}$/i.test(id)) throw new Error("Um mod selecionado tem identificador inválido.");
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.dll$/i.test(fileName) || fileName.includes("..")) throw new Error("O nome de um arquivo de mod é inválido.");
+      if (ids.has(id)) continue;
+      if (names.has(fileName.toLowerCase())) throw new Error("Dois mods usam o mesmo nome de DLL.");
+      ids.add(id); names.add(fileName.toLowerCase()); normalized.push({ id, fileName });
+    }
+    const pluginRoot = path.join(game.root, "BepInEx", "plugins");
+    await fsp.mkdir(pluginRoot, { recursive: true });
+    const stateFile = path.join(this.app.getPath("userData"), "managed-windows-mods.json");
+    const oldState = safeJson(await fsp.readFile(stateFile, "utf8").catch(() => "[]"), []);
+    const oldNames = new Set(Array.isArray(oldState) ? oldState : []);
+    const stage = path.join(this.app.getPath("userData"), "mod-stage-" + Date.now());
+    await fsp.mkdir(stage, { recursive: true });
+    try {
+      for (const mod of normalized) {
+        const response = await fetch(MOD_DOWNLOAD + encodeURIComponent(mod.id), { signal: AbortSignal.timeout(90000) });
+        if (!response.ok) throw new Error("Não foi possível baixar o mod " + mod.fileName + " (HTTP " + response.status + ").");
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (!bytes.length || bytes.length > MAX_MOD_BYTES) throw new Error("O mod " + mod.fileName + " está vazio ou excede 100 MB.");
+        getManagedAssemblyInfo(bytes);
+        await fsp.writeFile(path.join(stage, mod.fileName), bytes, { flag: "wx" });
+      }
+      for (const mod of normalized) {
+        const target = path.join(pluginRoot, mod.fileName);
+        if (fs.existsSync(target) && !oldNames.has(mod.fileName)) throw new Error("Já existe " + mod.fileName + " em BepInEx/plugins e ele não foi instalado pelo SunDash. Renomeie ou mova esse arquivo antes de continuar.");
+      }
+      for (const name of oldNames) {
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.dll$/i.test(name) || names.has(name.toLowerCase())) continue;
+        await fsp.rm(path.join(pluginRoot, name), { force: true });
+      }
+      for (const mod of normalized) {
+        const target = path.join(pluginRoot, mod.fileName);
+        await fsp.rm(target, { force: true });
+        await fsp.copyFile(path.join(stage, mod.fileName), target, fs.constants.COPYFILE_EXCL);
+      }
+      await fsp.writeFile(stateFile, JSON.stringify(normalized.map(item => item.fileName), null, 2));
+      return { count: normalized.length, pluginDirectory: pluginRoot, message: normalized.length ? normalized.length + " plugin(s) Windows instalados em BepInEx/plugins." : "Os plugins gerenciados pelo SunDash foram removidos." };
+    } finally { await fsp.rm(stage, { recursive: true, force: true }).catch(() => {}); }
+  }
+  async openAmongUs(payload) {
+    const info = await this.detectInstallations(), prefs = await this.getPreferences();
+    const game = info.installed.find(item => item.source === (prefs.preferredSource || info.selected)) || info.installed[0];
+    if (!game) return { status: "not-installed", message: info.message };
+    const selected = safeJson(payload || "[]", []);
+    if (Array.isArray(selected) && selected.length) {
+      if (!game.canInstallMods) return { status: "protected", message: "Esta cópia do Among Us está em uma pasta protegida. O SunDash detectou o jogo, mas não pode instalar BepInEx ou plugins sem acesso de escrita." };
+      if (!this.getLoaderStatusFor(game).ready) await this.installBepInEx();
+      const modResult = await this.installSelectedMods(game, JSON.stringify(selected));
+      return this.launchDetectedGame(game, modResult.message);
+    }
+    return this.launchDetectedGame(game, "Among Us será iniciado sem alterar os plugins selecionados.");
+  }
+  async launchDetectedGame(game, message) {
+    if (game.source === "steam" && game.steamExe && exists(game.steamExe)) {
+      const child = spawn(game.steamExe, ["-applaunch", GAME_APP_ID], { detached: true, stdio: "ignore", cwd: path.dirname(game.steamExe), windowsHide: false });
+      child.unref(); return { status: "opened", source: game.source, message: message + " Iniciando pela Steam." };
+    }
+    if (game.source === "epic" && game.appName) {
+      try { await this.shell.openExternal("com.epicgames.launcher://apps/" + encodeURIComponent(game.appName) + "?action=launch&silent=true"); return { status: "opened", source: game.source, message: message + " Solicitando abertura pela Epic Games." }; } catch (_) {}
+    }
+    if (game.source === "xbox" && game.appId) {
+      const child = spawn("explorer.exe", ["shell:AppsFolder\\" + game.appId], { detached: true, stdio: "ignore", windowsHide: false });
+      child.unref(); return { status: "opened", source: game.source, message: message + " Iniciando pela Xbox / Microsoft Store." };
+    }
+    if (game.exe && exists(game.exe)) {
+      const child = spawn(game.exe, [], { detached: true, stdio: "ignore", cwd: game.root, windowsHide: false });
+      child.unref(); return { status: "opened", source: game.source, message: message + " Abrindo o executável detectado." };
+    }
+    return { status: "not-launchable", source: game.source, message: "A instalação foi detectada, mas não encontrei um comando de inicialização válido para esta cópia." };
+  }
+  async exportDiagnostics(parentWindow) {
+    const info = await this.detectInstallations(), loader = await this.getLoaderStatus();
+    const game = info.installed.find(item => item.source === info.selected) || info.installed[0], logs = [];
+    if (game && game.root) {
+      for (const file of [path.join(game.root, "BepInEx", "LogOutput.log"), path.join(process.env.USERPROFILE || os.homedir(), "AppData", "LocalLow", "Innersloth", "Among Us", "Player.log")]) {
+        const content = readText(file); if (content) logs.push("\n===== " + file + " =====\n" + content.slice(-1024 * 1024));
+      }
+    }
+    const report = ["SunDash Desktop diagnostics", "Generated: " + new Date().toISOString(), "SunDash version: " + this.app.getVersion(), "Platform: " + process.platform + " " + process.arch, "Installations: " + JSON.stringify(info.installed, null, 2), "Selected store: " + info.selected, "Loader: " + JSON.stringify(loader, null, 2), ...logs].join("\n\n");
+    const target = await this.dialog.showSaveDialog(parentWindow, { title: "Exportar diagnóstico do SunDash", defaultPath: path.join(os.homedir(), "Desktop", "SunDash-PC-Diagnostico.txt"), filters: [{ name: "Relatório de texto", extensions: ["txt"] }] });
+    if (target.canceled || !target.filePath) return { status: "cancelled" };
+    await fsp.writeFile(target.filePath, report, "utf8");
+    return { status: "saved", filePath: target.filePath };
+  }
+}
+module.exports = GameManager;
