@@ -24,8 +24,18 @@
     overlay.id = "dashkore-launching";
     overlay.setAttribute("role", "status");
     overlay.setAttribute("aria-live", "polite");
-    overlay.innerHTML = '<div class="dashkore-launch-card"><img src="/icon.svg" alt="Ícone DashKore" class="dashkore-launch-icon"><div class="dashkore-launch-name">DashKore</div><div class="dashkore-launch-kicker">SUNDASH GAME LOADER</div><div class="dashkore-launch-spinner"></div><div class="dashkore-launching-label">LAUNCHING</div><div class="dashkore-launch-caption">Preparando o Among Us e os mods…</div></div>';
+    overlay.innerHTML = '<div class="dashkore-launch-card"><img src="/icon.svg" alt="Ícone DashKore" class="dashkore-launch-icon"><div class="dashkore-launch-name">DashKore</div><div class="dashkore-launch-kicker">SUNDASH GAME LOADER</div><div class="dashkore-launch-spinner"></div><div class="dashkore-launching-label">LAUNCHING</div><div class="dashkore-launch-caption">Preparando o Among Us e os mods…</div><button id="dashkore-launch-cancel" type="button" style="margin-top:24px;min-width:150px;padding:12px 22px;border:1px solid rgba(255,125,135,.65);border-radius:11px;background:linear-gradient(110deg,#e66a73,#b83f53);color:#fff;font:800 13px inherit;cursor:pointer">■ Parar</button></div>';
     document.body.appendChild(overlay);
+    overlay.querySelector("#dashkore-launch-cancel").addEventListener("click", async () => {
+      const cancel = overlay.querySelector("#dashkore-launch-cancel");
+      cancel.disabled = true;
+      cancel.textContent = "Parando…";
+      try { await window.SunDashDesktop.stopAmongUs(); } catch (_) {}
+      hideDashKoreLaunching();
+      state.tab = "Início";
+      render();
+      notify("Inicialização interrompida. Voltando ao menu do SunDash.");
+    });
     requestAnimationFrame(() => overlay.classList.add("visible"));
   }
   function hideDashKoreLaunching() {
