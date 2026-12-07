@@ -230,3 +230,22 @@ html.native-app body[data-theme="light"] .mode-button.active{background:#d7edf4;
 html.native-app .sundash-confirm-overlay{z-index:16000;padding:18px}
 html.native-app .sundash-confirm-card{width:min(100%,390px);padding:25px 19px 20px;border-radius:20px}
 @media(max-width:380px){.sundash-confirm-actions{gap:7px}.sundash-confirm-actions button{min-width:0;flex:1;padding:10px 8px;font-size:12px}}
+
+
+/* Seletor de tipo de sugestão */
+.suggestion-chooser{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,32px)}
+.suggestion-chooser>h3{font-size:clamp(21px,4vw,27px);margin:5px 0 8px}
+.suggestion-chooser>p:not(.eyebrow){color:var(--muted,#9aabc0);margin:0}
+.suggestion-choice-list{display:grid;gap:0;margin-top:24px}
+.suggestion-choice{width:100%;display:flex;align-items:center;gap:15px;padding:19px 17px;border:1px solid var(--border,rgba(115,150,180,.25));border-radius:15px;background:var(--panel-soft,rgba(255,255,255,.025));color:var(--text,#edf6ff);text-align:left;cursor:pointer;transition:border-color .18s,transform .18s,background .18s}
+.suggestion-choice:hover{border-color:#55d9ed;background:rgba(85,217,237,.07);transform:translateY(-1px)}
+.suggestion-choice-icon{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border:1px solid rgba(85,217,237,.3);border-radius:13px;background:rgba(85,217,237,.1);color:#62dff0;font-size:22px}
+.suggestion-choice>span:nth-child(2){display:grid;gap:5px;min-width:0}
+.suggestion-choice strong{font-size:15px}
+.suggestion-choice small{color:var(--muted,#9aabc0);font-size:12px;line-height:1.5}
+.suggestion-choice-arrow{margin-left:auto;color:#62dff0;font-size:27px}
+.suggestion-choice-divider{display:flex;align-items:center;gap:12px;padding:13px 5px;color:var(--muted,#91a2b8);font-size:9px;font-weight:900;letter-spacing:1.8px}
+.suggestion-choice-divider:before,.suggestion-choice-divider:after{content:"";height:1px;flex:1;background:var(--border,rgba(115,150,180,.25))}
+.suggestion-list-divider{display:flex;align-items:center;gap:12px;margin:25px 0 14px;color:var(--muted,#91a2b8);font-size:9px;font-weight:900;letter-spacing:1.5px}
+.suggestion-list-divider:after{content:"";height:1px;flex:1;background:var(--border,rgba(115,150,180,.25))}
+@media(max-width:420px){.suggestion-choice{gap:11px;padding:15px 12px}.suggestion-choice-icon{width:39px;height:39px;flex-basis:39px}.suggestion-choice strong{font-size:13px}.suggestion-choice small{font-size:11px}}
