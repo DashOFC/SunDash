@@ -249,3 +249,18 @@ html.native-app .sundash-confirm-card{width:min(100%,390px);padding:25px 19px 20
 .suggestion-list-divider{display:flex;align-items:center;gap:12px;margin:25px 0 14px;color:var(--muted,#91a2b8);font-size:9px;font-weight:900;letter-spacing:1.5px}
 .suggestion-list-divider:after{content:"";height:1px;flex:1;background:var(--border,rgba(115,150,180,.25))}
 @media(max-width:420px){.suggestion-choice{gap:11px;padding:15px 12px}.suggestion-choice-icon{width:39px;height:39px;flex-basis:39px}.suggestion-choice strong{font-size:13px}.suggestion-choice small{font-size:11px}}
+
+
+/* Ações de sessão separadas da seleção de cargo */
+.role-session-actions{display:grid;grid-template-columns:1fr;gap:7px;margin:9px 3px 2px;padding-top:9px;border-top:1px solid rgba(125,160,190,.2)}
+.role-session-actions[hidden],.role-switch-options[hidden]{display:none!important}
+.role-session-button{width:100%;padding:8px 10px;border:1px solid #35516d;border-radius:9px;background:#102238;color:#d8e8f8;font:700 11px/1.3 inherit;cursor:pointer}
+.role-session-button:hover{border-color:#58d8eb;background:#16334b}
+.role-session-button:first-child{border-color:rgba(220,105,115,.42);color:#ffb2b8}
+.role-switch-options{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.role-switch-options button{padding:8px 5px;border:1px solid #35516d;border-radius:8px;background:#142a42;color:#dcecff;font-size:11px;font-weight:800;cursor:pointer}
+.role-switch-options button:hover{border-color:#58d8eb;color:#70e2f0}
+html.native-app .role-session-actions{grid-template-columns:1fr 1fr}
+html.native-app .role-switch-options{grid-column:1/-1}
+body[data-theme="light"] .role-session-actions{border-color:#d5deea}
+body[data-theme="light"] .role-session-button,body[data-theme="light"] .role-switch-options button{background:#f5f8fc;border-color:#cbd8e6;color:#344861}
