@@ -312,9 +312,11 @@
     } catch(error) { state.modsLoaded = false; notify("Não foi possível carregar os mods publicados."); }
     finally { state.modsLoading = false; }
   }
+  function suggestionForm(category, heading, description, placeholder) {
+    return `<section class="panel suggestion-submit-panel"><p class="eyebrow">${category === "mod" ? "IDEIAS PARA MODS" : "COMUNIDADE"}</p><h3>${heading}</h3><p>${description}</p><form class="form-grid" data-suggestion-form="${category}" style="margin-top:18px"><div class="field"><label>Seu nome</label><input name="author" minlength="2" maxlength="32" pattern=".*\\S.*" required autocomplete="nickname" placeholder="Digite seu nome (2 a 32 caracteres)"></div><div class="field"><label>${category === "mod" ? "Qual mod você sugere?" : "Descrição da sugestão"}</label><textarea name="message" maxlength="600" required placeholder="${placeholder}"></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span class="form-note" role="status">Nome obrigatório (2 a 32 caracteres) e descrição obrigatória.</span></form></section>`;
+  }
   function suggestions() {
-    const items = publicSuggestionsList("Sugestões da comunidade");
-    return `<section class="panel"><h3>Compartilhe sua ideia</h3><p>Tem uma sugestão para melhorar a comunidade? Escreva abaixo.</p><form id="suggestion-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="suggestion-name">Seu nome</label><input id="suggestion-name" minlength="2" maxlength="32" pattern=".*\\S.*" required autocomplete="nickname" placeholder="Digite seu nome (2 a 32 caracteres)"></div><div class="field"><label for="suggestion">Descrição da sugestão</label><textarea id="suggestion" maxlength="600" required placeholder="Descreva sua ideia para o SunDash..."></textarea></div><button class="button-primary" type="submit">Enviar sugestão</button><span id="suggestion-status" class="form-note" role="status">Nome obrigatório (2 a 32 caracteres) e descrição obrigatória.</span></form></section>${items}`;
+    return `${suggestionForm("community", "Compartilhe sua ideia", "Tem uma sugestão para melhorar a comunidade? Escreva abaixo.", "Descreva sua ideia para o SunDash...")}${publicSuggestionsList("Sugestões da comunidade", false, "community")}${suggestionForm("mod", "Sugira um mod", "Quer ver algum mod no catálogo do SunDash? Conte qual mod gostaria de ver e, se quiser, explique o que ele faz.", "Escreva o nome do mod e os detalhes da sua ideia...")}${publicSuggestionsList("Sugestões de mods", false, "mod")}`;
   }
   function applyTheme(theme) {
     const selected = theme === "light" ? "light" : "dark";
@@ -414,19 +416,20 @@
     return `<div class="section-heading"><div><h2>Mods publicados</h2><p>${userRole === "host" ? "Edite, publique e remova as publicações." : "Edite nome, tipo, versão e descrição. Publicação e exclusão são exclusivas do Host."}</p></div><button class="button-secondary" id="refresh-mods" type="button">Atualizar</button></div><div class="grid">${state.mods.map(m => `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Pacote do mod")}</small><button class="button-primary mod-edit" type="button" data-edit-mod="${escapeHtml(m.id)}">Editar informações</button>${userRole === "host" ? `<button class="button-secondary mod-delete" type="button" data-delete-mod="${escapeHtml(m.id)}">Remover publicação</button>` : ""}</article>`).join("")}</div>`;
   }
   function hostSuggestions() {
-    return publicSuggestionsList("Sugestões da comunidade", true);
+    return `${publicSuggestionsList("Sugestões da comunidade", true, "community")}${publicSuggestionsList("Sugestões de mods", true, "mod")}`;
   }
-  function publicSuggestionsList(heading, allowDelete = false) {
+  function publicSuggestionsList(heading, allowDelete = false, category = "community") {
     const canReply = adminAuthenticated && (userRole === "admin" || userRole === "host");
-    const items = state.suggestions.length ? `<div class="list">${state.suggestions.map(s => {
+    const suggestionsInCategory = state.suggestions.filter(item => (item.category || "community") === category);
+    const items = suggestionsInCategory.length ? `<div class="list">${suggestionsInCategory.map(s => {
       const replies = Array.isArray(s.replies) ? s.replies : [];
-      return `<article class="list-item suggestion-card"><span class="tag">SUGESTÃO DA COMUNIDADE</span><strong>${escapeHtml(s.name || "Visitante")}</strong><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small>
+      return `<article class="list-item suggestion-card"><span class="tag">${category === "mod" ? "SUGESTÃO DE MOD" : "SUGESTÃO DA COMUNIDADE"}</span><strong>${escapeHtml(s.name || "Visitante")}</strong><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small>
         ${replies.length ? `<div class="suggestion-replies">${replies.map(reply => `<div class="suggestion-reply ${reply.role === "host" ? "host-reply" : "admin-reply"}"><strong>${reply.role === "host" ? "✦ HOST RESPONDEU" : "✦ ADMINISTRADOR RESPONDEU"}</strong><p>${escapeHtml(reply.text)}</p><small>${reply.createdAt ? new Date(reply.createdAt).toLocaleString("pt-BR") : ""}</small>${canReply && (userRole === "host" || (userRole === "admin" && reply.role === "admin")) ? `<button class="button-secondary suggestion-delete-reply" type="button" data-delete-reply="${escapeHtml(s.id)}" data-reply-id="${escapeHtml(reply.id)}">Apagar resposta</button>` : ""}</div>`).join("")}</div>` : ""}
         ${canReply ? `<button class="button-secondary suggestion-reply-open" type="button" data-reply-suggestion="${escapeHtml(s.id)}">↩ Responder</button><form class="suggestion-reply-form" data-reply-form="${escapeHtml(s.id)}" hidden><label>Resposta como ${userRole === "host" ? "HOST" : "ADMINISTRADOR"}</label><textarea name="message" maxlength="1200" minlength="2" required placeholder="Escreva uma resposta para esta ideia..."></textarea><div class="suggestion-reply-actions"><button class="button-primary" type="submit">Publicar resposta</button><button class="button-secondary" type="button" data-cancel-reply>Cancelar</button></div></form>` : ""}
         ${allowDelete ? `<button class="button-secondary suggestion-delete" type="button" data-delete-suggestion="${escapeHtml(s.id)}">Apagar mensagem</button>` : ""}
       </article>`;
-    }).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>Nenhuma sugestão ainda</h3><p>Quando alguém enviar uma ideia, ela aparecerá aqui para todos.</p></div>`;
-    return `<div class="section-heading"><div><h2>${heading}</h2><p>Todos podem ver as ideias e as respostas oficiais. Somente Host e Administrador podem responder.</p></div><button class="button-secondary" id="refresh-suggestions" type="button">Atualizar</button></div>${items}`;
+    }).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>${category === "mod" ? "Nenhuma sugestão de mod ainda" : "Nenhuma sugestão ainda"}</h3><p>${category === "mod" ? "Quando alguém sugerir um mod, ele aparecerá aqui para todos." : "Quando alguém enviar uma ideia, ela aparecerá aqui para todos."}</p></div>`;
+    return `<div class="section-heading"><div><h2>${heading}</h2><p>Todos podem ver as ideias e as respostas oficiais. Somente Host e Administrador podem responder.</p></div><button class="button-secondary" data-refresh-suggestions="${category}" type="button">Atualizar</button></div>${items}`;
   }
   async function loadAdminSuggestions() {
     try {
@@ -435,7 +438,7 @@
       const data = await response.json();
       state.suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
       state.suggestionsLoaded = true;
-      if (state.tab === "Sugestões") render();
+      if (state.tab === "Sugestões" || state.tab === "Sugestões") render();
     } catch (error) { notify("Não foi possível atualizar as sugestões."); }
   }
   function requests() {
@@ -554,8 +557,7 @@
         render(); notify("Resposta publicada para toda a comunidade.");
       } catch(error) { submit.disabled=false; submit.textContent="Publicar resposta"; notify(error.message || "Falha ao publicar resposta."); }
     }));
-    const refreshSuggestions = $("#refresh-suggestions");
-    if (refreshSuggestions) refreshSuggestions.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); });
+    content.querySelectorAll("[data-refresh-suggestions]").forEach(button => button.addEventListener("click", () => { state.suggestionsLoaded=false; loadAdminSuggestions(); }));
     content.querySelectorAll("[data-delete-suggestion]").forEach(button => button.addEventListener("click", async () => {
       const id = button.dataset.deleteSuggestion;
       if (!id || !(await confirmSunDash("Esta sugestão será removida para todos e não poderá ser recuperada.", "Apagar sugestão?"))) return;
@@ -601,8 +603,24 @@
         if (status) status.textContent = error.message || "Falha ao salvar relatório.";
       }
     });
-    const sf = $("#suggestion-form");
-    if (sf) sf.addEventListener("submit", async e => { e.preventDefault(); const value=$("#suggestion").value.trim(); const author=$("#suggestion-name").value.trim(); const status=$("#suggestion-status"); if(author.length<2||author.length>32){if(status)status.textContent="Digite um nome válido com pelo menos 2 caracteres."; $("#suggestion-name").focus(); return;} if(value.length<3||value.length>600){if(status)status.textContent="A descrição deve ter entre 3 e 600 caracteres."; $("#suggestion").focus(); return;} const submit=sf.querySelector("button[type=submit]"); if(status)status.textContent="Enviando sua sugestão…"; submit.disabled=true; submit.textContent="Enviando..."; try { const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:author,text:value})}); const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio"); state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render(); notify("Sugestão publicada para toda a comunidade!"); } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); } });
+    content.querySelectorAll("[data-suggestion-form]").forEach(sf => sf.addEventListener("submit", async e => {
+      e.preventDefault();
+      const category=sf.dataset.suggestionForm;
+      const author=sf.querySelector('[name="author"]').value.trim();
+      const value=sf.querySelector('[name="message"]').value.trim();
+      const status=sf.querySelector('[role="status"]');
+      if(author.length<2||author.length>32){if(status)status.textContent="Digite um nome válido com pelo menos 2 caracteres."; sf.querySelector('[name="author"]').focus(); return;}
+      if(value.length<3||value.length>600){if(status)status.textContent="A descrição deve ter entre 3 e 600 caracteres."; sf.querySelector('[name="message"]').focus(); return;}
+      const submit=sf.querySelector("button[type=submit]");
+      if(status)status.textContent="Enviando sua sugestão…";
+      submit.disabled=true; submit.textContent="Enviando...";
+      try {
+        const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:author,text:value,category})});
+        const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio");
+        state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render();
+        notify(category==="mod" ? "Sugestão de mod publicada para toda a comunidade!" : "Sugestão publicada para toda a comunidade!");
+      } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); }
+    }));
     if ((state.tab === "Mods" || state.tab === "Jogar") && !state.modsLoaded) loadMods();
     if (state.area !== "guest" && !state.modsLoaded) loadMods();
     window.addEventListener("sundash:mods-updated", event => { state.mods = event.detail || []; state.modsLoaded = true; notify("Mod publicado no catálogo!"); });
