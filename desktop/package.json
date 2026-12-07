@@ -1,0 +1,53 @@
+{
+  "name": "sundash-desktop",
+  "version": "1.0.0",
+  "description": "SunDash desktop launcher for Windows 10 and Windows 11",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.dash.sundash.desktop",
+    "productName": "SunDash",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "SunDash-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SunDash"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/DashOFC/SunDash/releases/download/desktop-latest/"
+      }
+    ]
+  }
+}
