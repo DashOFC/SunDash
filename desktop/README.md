@@ -16,4 +16,4 @@ O workflow **Build SunDash for Windows** gera o instalador NSIS `SunDash-Setup.e
 
 O atualizador usa o arquivo `latest.yml` e os artefatos da release para baixar novas versões em segundo plano. Para publicar uma atualização, aumente a versão em `desktop/package.json` e execute o workflow novamente.
 
-A integração de inicialização do Among Us e o carregamento de mods para Windows não fazem parte deste primeiro shell desktop; esses recursos precisam de uma implementação Windows específica e não reutilizam o FusionCore ARM64 do Android.
+A integração Windows detecta instalações Steam, Epic Games e Xbox/Microsoft Store. Para instalações em pastas graváveis, o launcher baixa o pacote oficial BepInEx IL2CPP x64 e instala somente plugins .NET marcados como compatíveis com Windows. O FusionCore ARM64 e DLLs Android não são reutilizados no PC.
