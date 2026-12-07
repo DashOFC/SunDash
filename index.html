@@ -38,6 +38,14 @@
         <button class="mode-button active" data-area="guest">Convidado</button>
         <button class="mode-button admin-mode-button" id="admin-login" type="button">Administração</button>
         <button class="mode-button host-mode-button" id="host-login" type="button">Host</button>
+        <div class="role-session-actions" id="role-session-actions" hidden>
+          <button class="role-session-button" id="role-logout" type="button">Encerrar sessão</button>
+          <button class="role-session-button role-switch-toggle" id="role-switch-toggle" type="button">Trocar de cargo</button>
+          <div class="role-switch-options" id="role-switch-options" hidden>
+            <button type="button" data-switch-role="admin">Administrador</button>
+            <button type="button" data-switch-role="host">Host</button>
+          </div>
+        </div>
       </div>
       <p class="eyebrow nav-label">MENU</p>
       <nav id="navigation" class="navigation"></nav>
