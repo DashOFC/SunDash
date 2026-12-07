@@ -512,9 +512,14 @@
     if (adminAreaButton) {
       adminAreaButton.classList.toggle("active", inAdminPanel && !isHost);
       const hostAreaButton = $("#host-login");
-      if (hostAreaButton) hostAreaButton.classList.toggle("active", inAdminPanel && isHost);
-      adminAreaButton.setAttribute("aria-pressed", String(inAdminPanel));
-      adminAreaButton.textContent = inAdminPanel ? (isHost ? "Painel do Host" : "Painel do Administrador") : "Administração";
+      if (hostAreaButton) {
+        hostAreaButton.classList.toggle("active", inAdminPanel && isHost);
+        hostAreaButton.setAttribute("aria-pressed", String(inAdminPanel && isHost));
+      }
+      adminAreaButton.setAttribute("aria-pressed", String(inAdminPanel && !isHost));
+      adminAreaButton.textContent = inAdminPanel ? (isHost ? "Administrador" : "Administrador") : "Administração";
+      const roleActions = $("#role-session-actions");
+      if (roleActions) roleActions.hidden = !adminAuthenticated;
     }
     kicker.textContent = inAdminPanel ? (isHost ? "PAINEL DO HOST" : "PAINEL DO ADMINISTRADOR") : "BEM-VINDO AO SUNDASH";
     title.textContent = state.tab;
@@ -798,20 +803,76 @@
     });
   }
   const adminButton=$("#admin-login");
-  adminButton.addEventListener("click", async () => {
-    if(adminAuthenticated) {
-      await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({logout:true})});
-      adminAuthenticated=false; userRole="guest"; state.area="guest"; state.tab="Início"; adminButton.textContent="Administração"; render(); notify("Sessão encerrada."); return;
+  async function authenticateRole(role) {
+    if (adminAuthenticated && userRole === role) {
+      state.area = role;
+      state.tab = "Visão geral";
+      render();
+      return;
     }
-    const password = await showAdminLogin("admin");
+    const password = await showAdminLogin(role);
     if (password === null) return;
     try {
-      const response=await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,role:"admin"})});
-      if(!response.ok) throw new Error("Senha incorreta");
-      adminAuthenticated=true; userRole="admin"; state.area="admin"; state.tab="Visão geral"; state.suggestionsLoaded=false; render(); loadAdminSuggestions(); notify("Painel do Administrador aberto.");
-    } catch(e) { notify("Acesso negado. Verifique a senha."); }
+      const response = await fetch("/api/admin-login", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({password,role})
+      });
+      if (!response.ok) throw new Error("Senha incorreta");
+      adminAuthenticated = true;
+      userRole = role;
+      state.area = role;
+      state.tab = "Visão geral";
+      state.suggestionsLoaded = false;
+      state.diagnosticsLoaded = false;
+      render();
+      loadAdminSuggestions();
+      notify(role === "host" ? "Cargo alterado para Host." : "Cargo alterado para Administrador.");
+    } catch (_) {
+      notify(role === "host" ? "Senha do Host incorreta." : "Acesso negado. Verifique a senha.");
+    }
+  }
+  adminButton.addEventListener("click", () => {
+    if (adminAuthenticated) {
+      if (userRole !== "admin") notify("Use “Trocar de cargo” para mudar para Administrador.");
+      else { state.area = "admin"; state.tab = "Visão geral"; render(); }
+      return;
+    }
+    authenticateRole("admin");
   });
-  document.querySelector("#host-login")?.addEventListener("click", async () => { if(adminAuthenticated){notify("Encerre a sessão atual antes de trocar de perfil.");return;} const password=await showAdminLogin("host"); if(password===null)return; try{const response=await fetch("/api/admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,role:"host"})});if(!response.ok)throw new Error();adminAuthenticated=true;userRole="host";state.area="host";state.tab="Visão geral";state.suggestionsLoaded=false;render();loadAdminSuggestions();notify("Painel do Host aberto. Acesso total liberado.");}catch(_){notify("Senha do Host incorreta.");} });
+  document.querySelector("#host-login")?.addEventListener("click", () => {
+    if (adminAuthenticated) {
+      if (userRole !== "host") notify("Use “Trocar de cargo” para mudar para Host.");
+      else { state.area = "host"; state.tab = "Visão geral"; render(); }
+      return;
+    }
+    authenticateRole("host");
+  });
+  const roleLogout = document.querySelector("#role-logout");
+  roleLogout?.addEventListener("click", async () => {
+    try {
+      await fetch("/api/admin-login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({logout:true})});
+    } finally {
+      adminAuthenticated = false;
+      userRole = "guest";
+      state.area = "guest";
+      state.tab = "Início";
+      const options = document.querySelector("#role-switch-options");
+      if (options) options.hidden = true;
+      render();
+      notify("Sessão encerrada.");
+    }
+  });
+  document.querySelector("#role-switch-toggle")?.addEventListener("click", () => {
+    const options = document.querySelector("#role-switch-options");
+    if (options) options.hidden = !options.hidden;
+  });
+  document.querySelectorAll("[data-switch-role]").forEach(button => button.addEventListener("click", () => {
+    const role = button.dataset.switchRole;
+    const options = document.querySelector("#role-switch-options");
+    if (options) options.hidden = true;
+    if (role === "admin" || role === "host") authenticateRole(role);
+  }));
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify(userRole === "host" ? "Você está no painel do Host." : "Você está no painel do Administrador."); });
   window.SunDashReceiveSharedUrl = (url) => {
     if (typeof url !== "string" || !url.trim()) return;
