@@ -32,10 +32,12 @@ module.exports = async (req, res) => {
   if (req.method === "POST") {
     const name = String((req.body && req.body.name) || "").trim();
     const text = String((req.body && req.body.text) || "").trim();
+    const category = String((req.body && req.body.category) || "community");
+    if (!["community", "mod"].includes(category)) return res.status(400).json({ error: "Categoria de sugestão inválida." });
     if (name.length < 2 || name.length > 32) return res.status(400).json({ error: "Informe um nome entre 2 e 32 caracteres." });
     if (text.length < 3 || text.length > 600) return res.status(400).json({ error: "A descrição deve ter entre 3 e 600 caracteres." });
     try {
-      const item = { id: crypto.randomUUID(), name, text, createdAt: new Date().toISOString(), replies: [] };
+      const item = { id: crypto.randomUUID(), name, text, category, createdAt: new Date().toISOString(), replies: [] };
       await put("suggestions/" + item.id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });
       return res.status(201).json({ ok: true, suggestion: item });
     } catch (error) {
