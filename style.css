@@ -260,7 +260,8 @@ html.native-app .sundash-confirm-card{width:min(100%,390px);padding:25px 19px 20
 .role-switch-options{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .role-switch-options button{padding:8px 5px;border:1px solid #35516d;border-radius:8px;background:#142a42;color:#dcecff;font-size:11px;font-weight:800;cursor:pointer}
 .role-switch-options button:hover{border-color:#58d8eb;color:#70e2f0}
-html.native-app .role-session-actions{grid-template-columns:1fr 1fr}
+html.native-app .role-session-actions{grid-template-columns:1fr}
+html.native-app .role-session-actions.host-session{grid-template-columns:1fr 1fr}
 html.native-app .role-switch-options{grid-column:1/-1}
 body[data-theme="light"] .role-session-actions{border-color:#d5deea}
 body[data-theme="light"] .role-session-button,body[data-theme="light"] .role-switch-options button{background:#f5f8fc;border-color:#cbd8e6;color:#344861}
