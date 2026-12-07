@@ -142,7 +142,6 @@ footer .footer-credit b{font-size:inherit;color:var(--cyan)}footer .footer-contr
 .startup-contributor{font:600 12px/1.25 'DM Sans',sans-serif;letter-spacing:.15px;color:rgba(237,244,255,.78)}
 .startup-contributor .contributor-volkmann{color:#ff9b35;font-weight:800}
 .startup-contributor .contributor-mine,.footer-contributor .contributor-mine{color:#b6e64a;font-weight:800}
-.startup-contributor .contributor-lucas,.footer-contributor .contributor-lucas{color:#d5c48a;font-weight:800}
 html:not(.desktop-app) [data-desktop-only]{display:none!important}
 html.desktop-app body{min-width:900px}
 html.desktop-app #app{min-height:100vh}
