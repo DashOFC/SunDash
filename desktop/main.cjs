@@ -127,6 +127,7 @@ ipcMain.handle("sundash:get-loader-status", () => gameManager.getLoaderStatus())
 ipcMain.handle("sundash:get-bepinex-download-status", () => gameManager.getBepInExDownloadStatus());
 ipcMain.handle("sundash:install-bepinex", () => gameManager.installBepInEx());
 ipcMain.handle("sundash:open-among-us", (_event, selectedModsJson) => gameManager.openAmongUs(selectedModsJson));
+ipcMain.handle("sundash:stop-among-us", () => gameManager.stopAmongUs());
 ipcMain.handle("sundash:export-diagnostics", () => gameManager.exportDiagnostics(mainWindow));
 ipcMain.handle("sundash:open-innersloth-accounts", () => shell.openExternal("https://accounts.innersloth.com/account-management"));
 
