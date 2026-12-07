@@ -269,3 +269,28 @@ body[data-theme="light"] .role-session-button,body[data-theme="light"] .role-swi
 
 /* Indica visualmente que o Administrador não pode voltar à área Convidado sem encerrar a sessão. */
 .mode-button:disabled { opacity: .42; cursor: not-allowed; filter: saturate(.55); }
+
+
+/* Download selector: Windows desktop and Android mobile */
+html:not(.desktop-app) [data-desktop-only]{display:none!important}
+.download-overlay[hidden]{display:none!important}
+.download-overlay{position:fixed;inset:0;z-index:18000;display:grid;place-items:center;padding:22px;background:rgba(3,8,18,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.download-dialog{position:relative;width:min(100%,680px);padding:30px;border:1px solid rgba(91,211,238,.34);border-radius:22px;background:linear-gradient(150deg,#152b45 0%,#0b1425 100%);color:#edf6ff;box-shadow:0 24px 80px rgba(0,0,0,.55)}
+.download-dialog h2{margin:8px 0;font:700 27px 'Space Grotesk',sans-serif}
+.download-dialog>p:not(.eyebrow){margin:0;color:#a9bad2;font-size:13px}
+.download-close{position:absolute;right:14px;top:12px;width:35px;height:35px;border:1px solid #35516d;border-radius:50%;background:#102238;color:#d8e8f8;font-size:24px}
+.download-platforms{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:23px}
+.download-platform{padding:21px;border:1px solid #2b4565;border-radius:15px;background:#101e32}
+.download-platform-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#163b52;color:#6be1f2;font-size:24px}
+.download-platform h3{margin:13px 0 5px;font:700 18px 'Space Grotesk',sans-serif}
+.download-platform p{min-height:36px;margin:0 0 15px;color:#9aabc3;font-size:12px;line-height:1.5}
+.download-platform a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.desktop-update-row{align-items:center}
+.desktop-update-row .form-note{margin:7px 0 0}
+html.desktop-app .site-download-cta{display:none!important}
+:root[data-theme="light"] .download-dialog,body[data-theme="light"] .download-dialog{background:linear-gradient(150deg,#fff,#edf4fa);color:#17243a;border-color:#c6d8e8}
+:root[data-theme="light"] .download-dialog>p:not(.eyebrow),body[data-theme="light"] .download-dialog>p:not(.eyebrow){color:#5e7189}
+:root[data-theme="light"] .download-platform,body[data-theme="light"] .download-platform{background:#f5f8fc;border-color:#d4e0ec}
+:root[data-theme="light"] .download-platform h3,body[data-theme="light"] .download-platform h3{color:#17243a}
+:root[data-theme="light"] .download-platform p,body[data-theme="light"] .download-platform p{color:#60728a}
+@media(max-width:560px){.download-dialog{padding:25px 18px}.download-platforms{grid-template-columns:1fr}.download-platform p{min-height:0}}
