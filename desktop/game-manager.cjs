@@ -145,7 +145,7 @@ async function walkFiles(root) {
 }
 
 class GameManager {
-  constructor({ app, shell, dialog, onLoaderDownloadStatus }) { this.app = app; this.shell = shell; this.dialog = dialog; this.onLoaderDownloadStatus = typeof onLoaderDownloadStatus === "function" ? onLoaderDownloadStatus : () => {}; this.loaderDownloadPromise = null; this.launchCancellationRequested = false; this.loaderDownloadState = { status: "waiting", percent: 0, message: "O download do BepInEx será iniciado." }; }
+  constructor({ app, shell, dialog, onLoaderDownloadStatus }) { this.app = app; this.shell = shell; this.dialog = dialog; this.onLoaderDownloadStatus = typeof onLoaderDownloadStatus === "function" ? onLoaderDownloadStatus : () => {}; this.loaderDownloadPromise = null; this.launchCancellationRequested = false; this.bepInExConsoleProcess = null; this.loaderDownloadState = { status: "waiting", percent: 0, message: "O download do BepInEx será iniciado." }; }
   async getPreferences() {
     return safeJson(await fsp.readFile(path.join(this.app.getPath("userData"), "game-preferences.json"), "utf8").catch(() => "{}"), {});
   }
@@ -340,13 +340,56 @@ class GameManager {
       if (cancelled()) return cancelled();
       const modResult = await this.installSelectedMods(game, JSON.stringify(selected));
       if (cancelled()) return cancelled();
-      return this.launchDetectedGame(game, modResult.message);
+      return this.launchDetectedGame(game, modResult.message, true);
     }
     if (cancelled()) return cancelled();
-    return this.launchDetectedGame(game, "Among Us será iniciado sem mods selecionados.");
+    return this.launchDetectedGame(game, "Among Us será iniciado sem mods selecionados.", false);
+  }
+  async openBepInExConsole(game) {
+    if (process.platform !== "win32" || !game || !game.root) return;
+    const logPath = path.join(game.root, "BepInEx", "LogOutput.log");
+    const scriptPath = path.join(this.app.getPath("userData"), "sundash-bepinex-console.ps1");
+    const script = [
+      "param([string]$LogPath)",
+      "$Host.UI.RawUI.WindowTitle = 'SunDash - BepInEx'",
+      "Write-Host 'SunDash | BepInEx IL2CPP x64' -ForegroundColor Cyan",
+      "Write-Host 'Aguardando os registros reais do BepInEx...' -ForegroundColor Gray",
+      "$deadline = (Get-Date).AddSeconds(90)",
+      "while (!(Test-Path -LiteralPath $LogPath) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }",
+      "if (Test-Path -LiteralPath $LogPath) {",
+      "  Write-Host 'LogOutput.log conectado. Exibindo os registros do loader:' -ForegroundColor Green",
+      "  Get-Content -LiteralPath $LogPath -Tail 80 -Wait",
+      "} else { Write-Host 'O BepInEx não criou LogOutput.log dentro de 90 segundos.' -ForegroundColor Yellow; Read-Host 'Pressione Enter para fechar' }"
+    ].join("\r\n");
+    await fsp.mkdir(path.dirname(scriptPath), { recursive: true });
+    await fsp.writeFile(scriptPath, script, "utf8");
+    const command = 'title SunDash - BepInEx && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + scriptPath + '" -LogPath "' + logPath + '"';
+    this.bepInExConsoleProcess = spawn("cmd.exe", ["/k", command], {
+      detached: true, stdio: "ignore", windowsHide: false
+    });
+    this.bepInExConsoleProcess.unref();
+  }
+  async waitForBepInExLog(game, timeoutMs = 35000) {
+    const logPath = path.join(game.root || "", "BepInEx", "LogOutput.log");
+    let initialMtime = 0;
+    try { initialMtime = fs.statSync(logPath).mtimeMs; } catch (_) {}
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < timeoutMs) {
+      if (this.launchCancellationRequested) return { status: "cancelled", message: "Inicialização interrompida." };
+      try {
+        const stat = fs.statSync(logPath);
+        if (stat.isFile() && stat.mtimeMs > initialMtime) return { status: "loader-log-detected" };
+      } catch (_) {}
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    return { status: "startup-timeout" };
   }
   async stopAmongUs() {
     this.launchCancellationRequested = true;
+    if (process.platform === "win32" && this.bepInExConsoleProcess && this.bepInExConsoleProcess.pid) {
+      spawnSync("taskkill", ["/F", "/PID", String(this.bepInExConsoleProcess.pid), "/T"], { encoding: "utf8", timeout: 8000, windowsHide: true });
+      this.bepInExConsoleProcess = null;
+    }
     if (process.platform !== "win32") return { status: "unsupported", message: "Parar o processo do jogo está disponível no Windows." };
     const names = ["Among Us.exe", "AmongUs.exe"];
     let stopped = false;
@@ -360,23 +403,30 @@ class GameManager {
       ? { status: "stopped", message: "O processo do Among Us foi encerrado." }
       : { status: "not-running", message: "O processo do Among Us não foi encontrado em execução." };
   }
-  async launchDetectedGame(game, message) {
+  async launchDetectedGame(game, message, showBepInExConsole = false) {
+    if (showBepInExConsole) await this.openBepInExConsole(game);
+    let launchResult = null;
     if (game.source === "steam" && game.steamExe && exists(game.steamExe)) {
       const child = spawn(game.steamExe, ["-applaunch", GAME_APP_ID], { detached: true, stdio: "ignore", cwd: path.dirname(game.steamExe), windowsHide: false });
-      child.unref(); return { status: "opened", source: game.source, message: message + " Iniciando pela Steam." };
-    }
-    if (game.source === "epic" && game.appName) {
-      try { await this.shell.openExternal("com.epicgames.launcher://apps/" + encodeURIComponent(game.appName) + "?action=launch&silent=true"); return { status: "opened", source: game.source, message: message + " Solicitando abertura pela Epic Games." }; } catch (_) {}
-    }
-    if (game.source === "xbox" && game.appId) {
+      child.unref(); launchResult = { status: "opened", source: game.source, message: message + " Iniciando pela Steam." };
+    } else if (game.source === "epic" && game.appName) {
+      try { await this.shell.openExternal("com.epicgames.launcher://apps/" + encodeURIComponent(game.appName) + "?action=launch&silent=true"); launchResult = { status: "opened", source: game.source, message: message + " Solicitando abertura pela Epic Games." }; } catch (_) {}
+    } else if (game.source === "xbox" && game.appId) {
       const child = spawn("explorer.exe", ["shell:AppsFolder\\" + game.appId], { detached: true, stdio: "ignore", windowsHide: false });
-      child.unref(); return { status: "opened", source: game.source, message: message + " Iniciando pela Xbox / Microsoft Store." };
-    }
-    if (game.exe && exists(game.exe)) {
+      child.unref(); launchResult = { status: "opened", source: game.source, message: message + " Iniciando pela Xbox / Microsoft Store." };
+    } else if (game.exe && exists(game.exe)) {
       const child = spawn(game.exe, [], { detached: true, stdio: "ignore", cwd: game.root, windowsHide: false });
-      child.unref(); return { status: "opened", source: game.source, message: message + " Abrindo o executável detectado." };
+      child.unref(); launchResult = { status: "opened", source: game.source, message: message + " Abrindo o executável detectado." };
     }
-    return { status: "not-launchable", source: game.source, message: "A instalação foi detectada, mas não encontrei um comando de inicialização válido para esta cópia." };
+    if (!launchResult) return { status: "not-launchable", source: game.source, message: "A instalação foi detectada, mas não encontrei um comando de inicialização válido para esta cópia." };
+    if (showBepInExConsole) {
+      const startup = await this.waitForBepInExLog(game);
+      if (startup.status === "cancelled") return startup;
+      launchResult.message += startup.status === "loader-log-detected"
+        ? " O registro do BepInEx começou a ser atualizado; confira a janela de console."
+        : " O jogo foi solicitado, mas o log do BepInEx ainda não apareceu. Confira a janela de console.";
+    }
+    return launchResult;
   }
   async exportDiagnostics(parentWindow) {
     const info = await this.detectInstallations(), loader = await this.getLoaderStatus();
