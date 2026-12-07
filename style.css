@@ -208,3 +208,25 @@ html.native-app body[data-theme="light"] .mode-button.active{background:#d7edf4;
 .suggestion-reply-form label{display:block;margin-bottom:8px;font-weight:800;font-size:12px}
 .suggestion-reply-form textarea{width:100%;min-height:100px;resize:vertical}
 .suggestion-reply-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+
+/* Branded confirmation dialog for destructive actions (website + Android launcher) */
+.sundash-confirm-overlay{position:fixed;inset:0;z-index:15000;display:grid;place-items:center;padding:20px;background:rgba(3,8,18,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:1;transition:opacity .14s ease}
+.sundash-confirm-overlay.closing{opacity:0}
+.sundash-confirm-card{width:min(100%,420px);box-sizing:border-box;padding:27px 24px 22px;border:1px solid rgba(91,211,238,.38);border-radius:22px;background:linear-gradient(150deg,#152b45 0%,#0b1425 100%);color:#edf6ff;box-shadow:0 24px 80px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.04);text-align:center}
+.sundash-confirm-icon{width:48px;height:48px;display:grid;place-items:center;margin:0 auto 13px;border:1px solid rgba(255,112,112,.45);border-radius:15px;background:rgba(255,86,86,.12);color:#ff8585;font-size:25px;font-weight:900}
+.sundash-confirm-kicker{margin:0 0 7px;color:#65dced;font-size:9px;font-weight:900;letter-spacing:2px}
+.sundash-confirm-card h2{margin:0 0 10px;color:#f2f7ff;font-size:22px;line-height:1.25}
+.sundash-confirm-message{margin:0;color:#b7c9dc;font-size:13px;line-height:1.6}
+.sundash-confirm-actions{display:flex;justify-content:center;gap:10px;margin-top:22px}
+.sundash-confirm-actions button{min-width:125px;min-height:42px;border-radius:11px;font-weight:800}
+.sundash-confirm-actions .sundash-confirm-accept{border:1px solid #d65a66;background:linear-gradient(110deg,#e66a73,#b83f53);color:#fff;box-shadow:0 5px 16px rgba(190,55,72,.2)}
+.sundash-confirm-actions .sundash-confirm-cancel{border:1px solid #3a5877;background:#172c45;color:#dcecff}
+.sundash-confirm-actions button:focus-visible{outline:2px solid #65dced;outline-offset:3px}
+:root[data-theme="light"] .sundash-confirm-card,body[data-theme="light"] .sundash-confirm-card{border-color:#c6d8e8;background:linear-gradient(150deg,#fff,#edf4fa);color:#17243a;box-shadow:0 24px 70px rgba(30,55,80,.24)}
+:root[data-theme="light"] .sundash-confirm-card h2,body[data-theme="light"] .sundash-confirm-card h2{color:#17243a}
+:root[data-theme="light"] .sundash-confirm-message,body[data-theme="light"] .sundash-confirm-message{color:#5e7189}
+:root[data-theme="light"] .sundash-confirm-actions .sundash-confirm-cancel,body[data-theme="light"] .sundash-confirm-actions .sundash-confirm-cancel{background:#edf3f9;border-color:#cbd8e6;color:#263b55}
+html.native-app .sundash-confirm-overlay{z-index:16000;padding:18px}
+html.native-app .sundash-confirm-card{width:min(100%,390px);padding:25px 19px 20px;border-radius:20px}
+@media(max-width:380px){.sundash-confirm-actions{gap:7px}.sundash-confirm-actions button{min-width:0;flex:1;padding:10px 8px;font-size:12px}}
