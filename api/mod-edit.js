@@ -1,20 +1,5 @@
-const crypto = require("crypto");
+const { requireRole } = require("./_auth");
 const { get, put } = require("@vercel/blob");
-
-function validAdmin(req) {
-  const secret = process.env.SUNDASH_HOST_PASSWORD;
-  if (!secret) return false;
-  const cookie = String(req.headers.cookie || "").split(";").map(v => v.trim()).find(v => v.startsWith("sundash_admin="));
-  if (!cookie) return false;
-  const token = decodeURIComponent(cookie.slice("sundash_admin=".length));
-  const [issued, signature] = token.split(".");
-  if (!/^\d+$/.test(issued || "") || !signature) return false;
-  const age = Date.now() - Number(issued);
-  if (age < 0 || age > 8 * 60 * 60 * 1000) return false;
-  const expected = crypto.createHmac("sha256", secret).update(issued).digest("hex");
-  const a = Buffer.from(signature), b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -22,7 +7,7 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (!validAdmin(req)) return res.status(401).json({ error: "Apenas o Host pode editar mods." });
+  if (!requireRole(req, ["admin","host"])) return res.status(401).json({ error: "Apenas Administrador ou Host pode editar mods." });
 
   const body = req.body || {};
   const id = String(body.id || "");
