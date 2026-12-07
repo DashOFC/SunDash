@@ -140,7 +140,16 @@ footer .footer-credit b{font-size:inherit;color:var(--cyan)}footer .footer-contr
 .startup-name{font:700 30px/1.1 'Space Grotesk',sans-serif;letter-spacing:-.8px;color:inherit}
 .startup-credit{font:700 13px/1.2 'DM Sans',sans-serif;letter-spacing:.25px;color:var(--cyan)}
 .startup-contributor{font:600 12px/1.25 'DM Sans',sans-serif;letter-spacing:.15px;color:rgba(237,244,255,.78)}
-.startup-contributor span{color:#ff9b35;font-weight:800}
+.startup-contributor .contributor-volkmann{color:#ff9b35;font-weight:800}
+.startup-contributor .contributor-mine,.footer-contributor .contributor-mine{color:#b6e64a;font-weight:800}
+.startup-contributor .contributor-lucas,.footer-contributor .contributor-lucas{color:#d5c48a;font-weight:800}
+html:not(.desktop-app) [data-desktop-only]{display:none!important}
+html.desktop-app body{min-width:900px}
+html.desktop-app #app{min-height:100vh}
+html.desktop-app .sidebar{width:265px}
+html.desktop-app .main{padding:34px clamp(24px,4vw,64px) 24px}
+html.desktop-app .download-page{display:none}
+
 @media(max-width:620px){.sidebar>.discord-invite{margin:-5px 2px 12px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.startup-screen{transition:none}}
 
