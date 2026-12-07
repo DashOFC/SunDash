@@ -290,7 +290,10 @@
     render();
   }
   function mods() {
-    const header = `<div class="section-heading"><div><h2>Biblioteca de mods</h2><p>Os mods publicados são carregados do catálogo online. Ative apenas plugins compatíveis com Android ARM64 e com a versão do jogo.</p></div><button class="button-secondary" id="refresh-mods" type="button" ${state.modsLoading ? "disabled" : ""}>${state.modsLoading ? "Carregando…" : "Atualizar"}</button></div>`;
+    const compatibilityNote = window.SunDashDesktop
+      ? "Os mods publicados são carregados do catálogo online. A instalação de plugins compatíveis com Windows ainda está em desenvolvimento; os arquivos Android ARM64 não funcionam no PC."
+      : "Os mods publicados são carregados do catálogo online. Ative apenas plugins compatíveis com Android ARM64 e com a versão do jogo.";
+    const header = `<div class="section-heading"><div><h2>Biblioteca de mods</h2><p>${compatibilityNote}</p></div><button class="button-secondary" id="refresh-mods" type="button" ${state.modsLoading ? "disabled" : ""}>${state.modsLoading ? "Carregando…" : "Atualizar"}</button></div>`;
     if (state.modsLoading && !state.modsLoaded) return header + `<div class="empty-state"><div class="empty-icon">◌</div><h3>Carregando biblioteca…</h3><p>Buscando os mods publicados no catálogo SunDash.</p></div>`;
     if (state.modsError && !state.modsLoaded) return header + `<div class="empty-state"><div class="empty-icon">!</div><h3>Não foi possível carregar os mods</h3><p>${escapeHtml(state.modsError)}</p></div>`;
     if (!state.mods.length) return header + `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado ainda</h3><p>A biblioteca carregou, mas ainda não encontrou publicações. Quando o Host publicar um mod, ele aparecerá aqui.</p></div>`;
