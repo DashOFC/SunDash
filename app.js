@@ -938,7 +938,30 @@
     }
   });
   document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area!=="guest" && !adminAuthenticated) return; if(adminAuthenticated && userRole==="admin" && btn.dataset.area==="guest"){notify("O Administrador precisa encerrar a sessão para sair do painel.");return;} state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
-  function showAdminLogin(role) {
+  function showAdminIdentity() {
+    return new Promise(resolve => {
+      const overlay = document.createElement("div");
+      overlay.className = "admin-login-overlay";
+      overlay.innerHTML = `<section class="admin-login-card admin-identity-card" role="dialog" aria-modal="true" aria-labelledby="admin-identity-title">
+        <button class="admin-login-close" type="button" aria-label="Fechar">×</button>
+        <div class="admin-login-emblem">☀</div>
+        <p class="admin-login-kicker">SUNDASH · ÁREA RESTRITA</p>
+        <h2 id="admin-identity-title">Olá, você está entrando na área de administrador</h2>
+        <p class="admin-login-description">Qual admin é você?</p>
+        <div class="admin-identity-options">
+          <button type="button" class="admin-identity-option" data-admin-identity="volkmann">VolkmannGG <span>→</span></button>
+          <button type="button" class="admin-identity-option" data-admin-identity="minelucas">MineLucas <span>→</span></button>
+        </div>
+      </section>`;
+      document.body.appendChild(overlay);
+      let settled=false;
+      const finish=value=>{if(settled)return;settled=true;overlay.classList.add("closing");setTimeout(()=>overlay.remove(),150);resolve(value);};
+      overlay.querySelector(".admin-login-close").addEventListener("click",()=>finish(null));
+      overlay.addEventListener("click",e=>{if(e.target===overlay)finish(null);});
+      overlay.querySelectorAll("[data-admin-identity]").forEach(button=>button.addEventListener("click",()=>finish(button.dataset.adminIdentity)));
+    });
+  }
+  function showAdminLogin(role, identity = null) {
     return new Promise(resolve => {
       const overlay = document.createElement("div");
       overlay.className = "admin-login-overlay";
@@ -946,7 +969,7 @@
         <button class="admin-login-close" type="button" aria-label="Fechar">×</button>
         <div class="admin-login-emblem">☀</div>
         <p class="admin-login-kicker">SUNDASH · ÁREA RESTRITA</p>
-        <h2 id="admin-login-title">Acesso: ${role === "host" ? "Host" : "Administrador"}</h2>
+        <h2 id="admin-login-title">Acesso: ${role === "host" ? "Host" : identity === "minelucas" ? "MineLucas" : "VolkmannGG"}</h2>
         <p class="admin-login-description">Entre com sua senha para acessar o painel ${role === "host" ? "completo do Host" : "do Administrador"}.</p>
         <label for="admin-password-field">Senha de acesso</label>
         <div class="admin-password-wrap"><input id="admin-password-field" type="password" autocomplete="current-password" placeholder="Digite sua senha"><button type="button" class="admin-password-toggle">Mostrar</button></div>
@@ -976,13 +999,15 @@
       return;
     }
     const hostSwitchToAdmin = adminAuthenticated && userRole === "host" && role === "admin";
-    const password = hostSwitchToAdmin ? null : await showAdminLogin(role);
-    if (!hostSwitchToAdmin && password === null) return;
+    const identity = role === "admin" && !hostSwitchToAdmin ? await showAdminIdentity() : null;
+    if (role === "admin" && !hostSwitchToAdmin && identity === null) return;
+    const credentials = hostSwitchToAdmin ? null : await showAdminLogin(role, identity);
+    if (!hostSwitchToAdmin && credentials === null) return;
     try {
       const response = await fetch("/api/admin-login", {
         method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify(hostSwitchToAdmin ? {switchTo:"admin"} : {password,role})
+        body:JSON.stringify(hostSwitchToAdmin ? {switchTo:"admin"} : {password:credentials.password,role,identity:role === "admin" ? identity : undefined})
       });
       if (!response.ok) throw new Error("Senha incorreta");
       adminAuthenticated = true;
@@ -994,7 +1019,7 @@
       state.diagnosticsLoaded = false;
       render();
       loadAdminSuggestions();
-      notify(role === "host" ? "Cargo alterado para Host." : "Cargo alterado para Administrador.");
+      notify(role === "host" ? "Cargo alterado para Host." : "Bem-vindo, " + (identity === "minelucas" ? "MineLucas" : "VolkmannGG") + ".");
     } catch (_) {
       notify(role === "host" ? "Senha do Host incorreta." : "Acesso negado. Verifique a senha.");
     }
