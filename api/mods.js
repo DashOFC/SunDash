@@ -52,8 +52,10 @@ module.exports = async (req, res) => {
       return true;
     });
 
-    const mods = uniqueItems.map(({ id, name, detail, version, kind, fileName, size, createdAt }) => ({
-      id, name, detail, version, kind, fileName, size, createdAt
+    const mods = uniqueItems.map(({ id, name, detail, version, kind, fileName, platforms, size, createdAt }) => ({
+      id, name, detail, version, kind, fileName,
+      platforms: Array.isArray(platforms) && platforms.length ? platforms.filter(value => ["android","windows"].includes(value)) : ["android"],
+      size, createdAt
     }));
 
     return res.status(200).json({ mods, warnings: failed });
