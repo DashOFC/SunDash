@@ -842,7 +842,7 @@
           notify("Use o APK SunDash no Android para abrir o jogo pelo launcher.");
         }
       }catch(error){if(status)status.textContent="Não foi possível abrir o jogo neste dispositivo.";notify("Falha ao abrir Among Us.");}
-      finally{if(window.SunDashDesktop)setTimeout(hideDashKoreLaunching,350);launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
+      finally{if(window.SunDashDesktop)setTimeout(hideDashKoreLaunching,1500);launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
     }
 
     const stopGame = event.target.closest("#stop-among-us");
