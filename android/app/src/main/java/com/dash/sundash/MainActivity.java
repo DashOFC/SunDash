@@ -384,6 +384,45 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getLoaderStatus() {
+            try {
+                org.json.JSONArray components = new org.json.JSONArray();
+                boolean bepinex = hasBundledAsset("BepInEx-arm64.zip");
+                boolean dotnet = hasBundledAsset("dotnet-arm64.zip");
+                boolean mono = hasBundledAsset("il2cpp2mono-arm64.zip");
+                File nativeDir = new File(getApplicationInfo().nativeLibraryDir);
+                boolean dobby = new File(nativeDir, "libdobby.so").isFile();
+                boolean coreclr = new File(nativeDir, "libcoreclr.so").isFile();
+                addComponent(components, "BepInEx IL2CPP", bepinex);
+                addComponent(components, ".NET ARM64", dotnet);
+                addComponent(components, "Il2Cpp2Mono (alternativo)", mono);
+                addComponent(components, "Dobby ARM64", dobby);
+                addComponent(components, "CoreCLR ARM64", coreclr);
+                JSONObject result = new JSONObject();
+                result.put("ready", bepinex && dotnet && dobby && coreclr);
+                result.put("components", components);
+                return result.toString();
+            } catch (Exception error) {
+                return "{\"ready\":false,\"components\":[]}";
+            }
+        }
+
+        private boolean hasBundledAsset(String name) {
+            try (InputStream input = getAssets().open(name)) {
+                return input.read() >= 0;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        private void addComponent(org.json.JSONArray components, String name, boolean ok) throws Exception {
+            JSONObject item = new JSONObject();
+            item.put("name", name);
+            item.put("ok", ok);
+            components.put(item);
+        }
+
+        @JavascriptInterface
         public void exportDiagnostics() {
             runOnUiThread(() -> {
                 String report = SunDashDiagnostics.buildReport(MainActivity.this);
@@ -409,6 +448,17 @@ public class MainActivity extends Activity {
             return "loader_opened";
         } catch (Exception error) {
             SunDashDiagnostics.mark(this, "launcher_error", error.toString());
+            try {
+                Intent direct = getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia");
+                if (direct != null) {
+                    direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(direct);
+                    SunDashDiagnostics.mark(this, "game_direct_fallback", "FusionCore activity could not start; opened official game without mods: " + error);
+                    return "opened";
+                }
+            } catch (Exception fallbackError) {
+                SunDashDiagnostics.mark(this, "game_direct_fallback_failed", fallbackError.toString());
+            }
             return "launch_failed";
         }
     }
