@@ -37,7 +37,8 @@ module.exports = async (req, res) => {
     if (name.length < 2 || name.length > 32) return res.status(400).json({ error: "Informe um nome entre 2 e 32 caracteres." });
     if (text.length < 3 || text.length > 600) return res.status(400).json({ error: "A descrição deve ter entre 3 e 600 caracteres." });
     try {
-      const authenticatedRole = role(req);\n      const item = { id: crypto.randomUUID(), name, text, category, ...(authenticatedRole ? { authorRole: authenticatedRole, authorName: authenticatedRole === "admin" ? identity(req) : "HOST" } : {}), createdAt: new Date().toISOString(), replies: [] };
+      const authenticatedRole = role(req);
+      const item = { id: crypto.randomUUID(), name, text, category, ...(authenticatedRole ? { authorRole: authenticatedRole, authorName: authenticatedRole === "admin" ? identity(req) : "HOST" } : {}), createdAt: new Date().toISOString(), replies: [] };
       await put("suggestions/" + item.id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });
       return res.status(201).json({ ok: true, suggestion: item });
     } catch (error) {
