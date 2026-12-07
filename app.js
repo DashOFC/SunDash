@@ -291,7 +291,7 @@
   }
   function mods() {
     const compatibilityNote = window.SunDashDesktop
-      ? "Os mods publicados são carregados do catálogo online. A instalação de plugins compatíveis com Windows ainda está em desenvolvimento; os arquivos Android ARM64 não funcionam no PC."
+      ? "Os mods publicados vêm do catálogo online. No PC, somente plugins .NET gerenciados compatíveis com Windows x64, Among Us IL2CPP e BepInEx podem ser instalados; arquivos Android ARM64 não funcionam no Windows. O pacote BepInEx Windows específico será integrado após o envio."
       : "Os mods publicados são carregados do catálogo online. Ative apenas plugins compatíveis com Android ARM64 e com a versão do jogo.";
     const header = `<div class="section-heading"><div><h2>Biblioteca de mods</h2><p>${compatibilityNote}</p></div><button class="button-secondary" id="refresh-mods" type="button" ${state.modsLoading ? "disabled" : ""}>${state.modsLoading ? "Carregando…" : "Atualizar"}</button></div>`;
     if (state.modsLoading && !state.modsLoaded) return header + `<div class="empty-state"><div class="empty-icon">◌</div><h3>Carregando biblioteca…</h3><p>Buscando os mods publicados no catálogo SunDash.</p></div>`;
@@ -303,9 +303,9 @@
     const active=state.mods.filter(m=>isModActive(m.id)), inactive=state.mods.filter(m=>!isModActive(m.id));
     const list=(items,enabled)=>items.length ? `<div class="list">${items.map(m=>`<article class="list-item play-mod-row"><div><strong>${escapeHtml(m.name)}</strong><p>${escapeHtml(m.detail)}</p></div><span class="tag">${enabled?"ATIVADO":"DESATIVADO"}</span></article>`).join("")}</div>` : `<p class="form-note">${enabled?"Nenhum mod ativado.":"Nenhum mod desativado."}</p>`;
     const desktop = !!window.SunDashDesktop;
-    const intro = desktop ? "Abra o Among Us instalado pela Steam neste computador." : "Confira os mods selecionados e abra o Among Us instalado neste dispositivo.";
-    const status = desktop ? "O SunDash procura o executável do Among Us nas bibliotecas Steam. O carregamento de mods para Windows ainda está em desenvolvimento." : "O SunDash prepara o FusionCore e instala os plugins selecionados antes de iniciar o jogo. Se o loader falhar, o launcher tentará abrir o Among Us oficial sem mods.";
-    const compatibility = desktop ? "Os mods Android ARM64 não funcionam no Windows. A integração de plugins próprios para Windows ainda não está disponível." : "Somente plugins compatíveis com Android ARM64, Unity IL2CPP, FusionCore/BepInEx e a versão instalada do jogo podem funcionar. DLLs de Windows não são automaticamente compatíveis.";
+    const intro = desktop ? "O SunDash detecta a instalação do Among Us na Steam, Epic Games ou Xbox / Microsoft Store." : "Confira os mods selecionados e abra o Among Us instalado neste dispositivo.";
+    const status = desktop ? "Use Configurações para detectar a loja, escolher a instalação e verificar o BepInEx Windows." : "O SunDash prepara o FusionCore e instala os plugins selecionados antes de iniciar o jogo. Se o loader falhar, o launcher tentará abrir o Among Us oficial sem mods.";
+    const compatibility = desktop ? "O PC precisa de BepInEx IL2CPP x64 e plugins .NET compatíveis com a versão Windows do jogo. Os mods Android ARM64 não funcionam no Windows; o pacote BepInEx enviado será integrado para instalação automática." : "Somente plugins compatíveis com Android ARM64, Unity IL2CPP, FusionCore/BepInEx e a versão instalada do jogo podem funcionar. DLLs de Windows não são automaticamente compatíveis.";
     return `<section class="hero play-hero"><p class="eyebrow">CENTRAL DE JOGO</p><h2>Pronto para jogar?</h2><p>${intro}</p><div class="hero-actions"><button class="button-primary" id="launch-among-us" type="button">▶ Abrir Among Us</button><button class="button-secondary" data-go="Mods" type="button">Gerenciar mods</button></div><p id="launch-status" class="form-note" style="margin-top:14px">${status}</p><p class="form-note">${compatibility}</p></section><section class="panel"><h3>Mods ativados · ${active.length}</h3>${list(active,true)}</section><section class="panel"><h3>Mods desativados</h3>${list(inactive,false)}</section>`;
   }
   async function loadMods(force = false) {
