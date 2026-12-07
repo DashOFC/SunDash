@@ -121,7 +121,7 @@ body[data-theme="light"] .theme-option.active{background:#dff4f8;border-color:#7
 html.native-app .site-download-cta,
 html.native-app #update-notice{display:none!important}
 footer .footer-credit{display:inline-block;margin:0 2px;font-size:15px;font-weight:900;letter-spacing:.15px;color:#dcecff}
-footer .footer-credit b{font-size:inherit;color:var(--cyan)}
+footer .footer-credit b{font-size:inherit;color:var(--cyan)}footer .footer-contributor{margin:5px 2px 0;font:600 12px/1.25 "DM Sans",sans-serif;letter-spacing:.15px;color:rgba(237,244,255,.78)}footer .footer-contributor span{padding:0;color:#ff9b35;font-weight:800}
 @media(max-width:620px){footer .footer-credit{font-size:14px}}
 
 
