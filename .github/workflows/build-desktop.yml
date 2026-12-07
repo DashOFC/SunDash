@@ -32,6 +32,10 @@ jobs:
         working-directory: desktop
         run: npm install
 
+      - name: Prepare original SunDash Windows icon
+        working-directory: desktop
+        run: npm run prepare-icon
+
       - name: Build Windows installer
         working-directory: desktop
         run: npm run dist
