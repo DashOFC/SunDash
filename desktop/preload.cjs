@@ -6,6 +6,7 @@ try {
 
 contextBridge.exposeInMainWorld("SunDashDesktop", {
   checkForUpdates: () => ipcRenderer.invoke("sundash:check-for-updates"),
+  openAmongUs: () => ipcRenderer.invoke("sundash:open-among-us"),
   onUpdateStatus: (callback) => {
     if (typeof callback !== "function") return () => {};
     const listener = (_event, payload) => callback(payload);
