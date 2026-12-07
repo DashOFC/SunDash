@@ -37,7 +37,8 @@ module.exports = async (req, res) => {
             detail: String(meta.detail || "").slice(0,400),
             version: String(meta.version || "—").slice(0,20),
             kind: String(meta.kind || "Mod").slice(0,40),
-            fileName: String(meta.fileName || pathname.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120)
+            fileName: String(meta.fileName || pathname.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120),
+            platforms: Array.isArray(meta.platforms) ? meta.platforms.filter(value => ["android","windows"].includes(value)).slice(0,2) : ["android"]
           })
         };
       },
