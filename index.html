@@ -11,6 +11,7 @@
   <title>SunDash — Feito por Dash</title>
   <script>
     if (window.SunDashNative) document.documentElement.classList.add("native-app");
+    if (window.SunDashDesktop) document.documentElement.classList.add("desktop-app");
     try { if (localStorage.getItem("sundash-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (_) {}
   </script>
   <link rel="stylesheet" href="/style.css">
@@ -22,7 +23,7 @@
       <img src="/icon.svg" alt="" class="startup-logo">
       <div class="startup-name">SunDash</div>
       <div class="startup-credit">Feito por Dash</div>
-      <div class="startup-contributor">Contribuidor: <span>VolkmannGG</span></div>
+      <div class="startup-contributor">Contribuidor: <span class="contributor-volkmann">VolkmannGG</span> <span class="contributor-mine">Mine</span><span class="contributor-lucas">Lucas</span></div>
     </div>
   </div>
 
@@ -60,7 +61,7 @@
         <div class="top-actions"><span class="status-pill"><i></i> Sistema ativo</span><button class="avatar" id="profile-shortcut" aria-label="Abrir perfil">D</button></div>
       </header>
       <section id="content" class="content" aria-live="polite"></section>
-      <footer><strong class="footer-credit">Feito por <b>Dash</b></strong><div class="footer-contributor">Contribuidor: <span>VolkmannGG</span></div></footer>
+      <footer><strong class="footer-credit">Feito por <b>Dash</b></strong><div class="footer-contributor">Contribuidor: <span class="contributor-volkmann">VolkmannGG</span> <span class="contributor-mine">Mine</span><span class="contributor-lucas">Lucas</span></div></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
