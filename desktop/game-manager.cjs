@@ -398,7 +398,9 @@ class GameManager {
       if (cancelled()) return cancelled();
       let credits;
       try { credits = await this.installBuiltinCreditPlugins(game); }
-      catch (error) { return { status: "builtin-credits-install-failed", source: game.source, message: "Não foi possível preparar os créditos fixos do SunDash. " + (error.message || "Tente novamente.") }; }
+      catch (error) {
+        credits = { message: "Os créditos fixos ainda não puderam ser instalados; o Among Us será iniciado normalmente. " };
+      }
       if (cancelled()) return cancelled();
       let launchMessage = credits.message;
       if (selected.length) {
