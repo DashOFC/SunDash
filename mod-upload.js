@@ -15,9 +15,9 @@ document.addEventListener("submit", async (event) => {
   const button = form.querySelector('button[type="submit"]');
   const note = form.querySelector("#upload-status");
   if (!file || !name || !detail || !platforms.length) { if(note) note.textContent = "Preencha os campos, escolha o arquivo e selecione ao menos uma plataforma."; return; }
-  const allowed = /\.dll$/i;
-  if (!allowed.test(file.name)) { if(note) note.textContent = "Formato inválido. Envie somente uma DLL de plugin."; return; }
-  if (file.size > 100 * 1024 * 1024) { if(note) note.textContent = "A DLL ultrapassa o limite de 100 MB."; return; }
+  const allowed = /\.(dll|zip)$/i;
+  if (!allowed.test(file.name)) { if(note) note.textContent = "Formato inválido. Envie uma DLL de plugin ou um pacote ZIP."; return; }
+  if (file.size > 100 * 1024 * 1024) { if(note) note.textContent = "O arquivo ultrapassa o limite de 100 MB."; return; }
   button.disabled = true;
   button.textContent = "Enviando arquivo…";
   if(note) note.textContent = "Preparando envio seguro…";
