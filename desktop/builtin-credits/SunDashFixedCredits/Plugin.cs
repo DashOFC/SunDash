@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
@@ -8,15 +10,38 @@ using UnityEngine.UI;
 
 namespace SunDash.FixedCredits
 {
-    [BepInPlugin("com.dash.sundash.fixedcredits", "SunDash Fixed Credits", "1.0.0")]
+    [BepInPlugin("com.dash.sundash.fixedcredits", "Créditos Feito por Dash", "1.1.0")]
     public sealed class SunDashFixedCreditsPlugin : BasePlugin
     {
+        private static Sprite hatSprite;
+
         public override void Load()
         {
+            hatSprite = LoadHatSprite();
             ClassInjector.RegisterTypeInIl2Cpp<CreditOverlay>();
             ClassInjector.RegisterTypeInIl2Cpp<EndGameCreditToast>();
             new Harmony("com.dash.sundash.fixedcredits").PatchAll();
-            Log.LogInfo("SunDash fixed credits loaded.");
+            Log.LogInfo("Créditos Feito por Dash carregados (PC).");
+        }
+
+        private static Sprite LoadHatSprite()
+        {
+            try
+            {
+                using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("SunDashFixedCredits.dash_hat.png"))
+                {
+                    if (stream == null) return null;
+                    using (var memory = new MemoryStream())
+                    {
+                        stream.CopyTo(memory);
+                        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                        if (!texture.LoadImage(memory.ToArray())) return null;
+                        texture.filterMode = FilterMode.Bilinear;
+                        return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+                    }
+                }
+            }
+            catch { return null; }
         }
 
         internal static void CreateHudCredit(Transform parent)
@@ -35,11 +60,14 @@ namespace SunDash.FixedCredits
             UnityEngine.Object.DontDestroyOnLoad(root);
             root.AddComponent<EndGameCreditToast>();
         }
+
+        internal static Sprite HatSprite { get { return hatSprite; } }
     }
 
     public sealed class CreditOverlay : MonoBehaviour
     {
         public CreditOverlay(IntPtr ptr) : base(ptr) { }
+
         private void Start()
         {
             var canvas = gameObject.AddComponent<Canvas>();
@@ -50,23 +78,18 @@ namespace SunDash.FixedCredits
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            var labelObject = new GameObject("SunDashCreditLabel");
-            labelObject.transform.SetParent(transform, false);
-            var label = labelObject.AddComponent<Text>();
-            label.text = "Feito por Dash";
-            label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            label.fontSize = 20;
-            label.fontStyle = FontStyle.Bold;
-            label.alignment = TextAnchor.MiddleRight;
-            label.color = new Color(0.25f, 0.88f, 0.96f, 0.96f);
-            label.raycastTarget = false;
+            var iconObject = new GameObject("SunDashCreditHat");
+            iconObject.transform.SetParent(transform, false);
+            var icon = iconObject.AddComponent<Image>();
+            icon.sprite = SunDashFixedCreditsPlugin.HatSprite;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
 
-            var rect = labelObject.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(1f, 0f);
-            rect.anchorMax = new Vector2(1f, 0f);
+            var rect = iconObject.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(1f, 0f);
             rect.pivot = new Vector2(1f, 0f);
-            rect.anchoredPosition = new Vector2(-18f, 16f);
-            rect.sizeDelta = new Vector2(190f, 42f);
+            rect.anchoredPosition = new Vector2(-20f, 18f);
+            rect.sizeDelta = new Vector2(92f, 58f);
         }
     }
 
@@ -95,28 +118,41 @@ namespace SunDash.FixedCredits
             var panel = new GameObject("SunDashEndGameCreditPanel");
             panel.transform.SetParent(transform, false);
             var background = panel.AddComponent<Image>();
-            background.color = new Color(0.05f, 0.08f, 0.12f, 0.86f);
+            background.color = new Color(0.035f, 0.055f, 0.085f, 0.88f);
             background.raycastTarget = false;
             var panelRect = panel.GetComponent<RectTransform>();
             panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 0.5f);
             panelRect.pivot = new Vector2(0.5f, 0.5f);
-            panelRect.anchoredPosition = new Vector2(0f, -210f);
-            panelRect.sizeDelta = new Vector2(215f, 44f);
+            panelRect.anchoredPosition = Vector2.zero;
+            panelRect.sizeDelta = new Vector2(310f, 72f);
+
+            var iconObject = new GameObject("SunDashEndGameCreditHat");
+            iconObject.transform.SetParent(panel.transform, false);
+            var icon = iconObject.AddComponent<Image>();
+            icon.sprite = SunDashFixedCreditsPlugin.HatSprite;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            var iconRect = iconObject.GetComponent<RectTransform>();
+            iconRect.anchorMin = new Vector2(0f, 0.5f);
+            iconRect.anchorMax = new Vector2(0f, 0.5f);
+            iconRect.pivot = new Vector2(0f, 0.5f);
+            iconRect.anchoredPosition = new Vector2(12f, 0f);
+            iconRect.sizeDelta = new Vector2(68f, 48f);
 
             var textObject = new GameObject("SunDashEndGameCreditText");
             textObject.transform.SetParent(panel.transform, false);
             var text = textObject.AddComponent<Text>();
             text.text = "Feito por Dash";
             text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            text.fontSize = 18;
+            text.fontSize = 22;
             text.fontStyle = FontStyle.Bold;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = new Color(0.92f, 0.98f, 1f, 1f);
             text.raycastTarget = false;
             var textRect = textObject.GetComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = new Vector2(8f, 0f);
+            textRect.anchorMin = new Vector2(0f, 0f);
+            textRect.anchorMax = new Vector2(1f, 1f);
+            textRect.offsetMin = new Vector2(82f, 0f);
             textRect.offsetMax = new Vector2(-8f, 0f);
         }
 
