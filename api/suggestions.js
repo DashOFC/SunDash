@@ -5,13 +5,15 @@ const { put, list, get, del } = require("@vercel/blob");
 async function readSuggestion(id) {
   const file = await get("suggestions/" + id + ".json", { access: "private", token: process.env.BLOB_READ_WRITE_TOKEN });
   if (!file || !file.stream) return null;
-  return await new Response(file.stream).json();
+  const item = await new Response(file.stream).json();
+        delete item.ownerTokenHash;
+        return item;
 }
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "POST" && req.body && req.body.action === "reply") {
     const role = requireRole(req, ["admin", "host"]);
-    if (!role) return res.status(403).json({ error: "Somente o Administrador ou o Host pode responder às sugestões." });
+    
     const id = String(req.body.id || "");
     const message = String(req.body.message || "").trim();
     if (!/^[a-f0-9-]{36}$/i.test(id)) return res.status(400).json({ error: "Sugestão inválida." });
@@ -19,7 +21,13 @@ module.exports = async (req, res) => {
     try {
       const item = await readSuggestion(id);
       if (!item) return res.status(404).json({ error: "Essa sugestão não foi encontrada." });
-      const reply = { id: crypto.randomUUID(), role, author: role === "host" ? "HOST" : "ADMINISTRADOR " + identity(req).toUpperCase(), text: message, createdAt: new Date().toISOString() };
+      const ownerToken = String(req.body.ownerToken || "");
+      const ownerHash = item.ownerTokenHash || "";
+      const suppliedHash = ownerToken.length >= 32 && ownerToken.length <= 160 ? crypto.createHash("sha256").update(ownerToken).digest("hex") : "";
+      const ownerMatches = Boolean(ownerHash && suppliedHash && ownerHash.length === suppliedHash.length && crypto.timingSafeEqual(Buffer.from(ownerHash), Buffer.from(suppliedHash)));
+      if (!role && !ownerMatches) return res.status(403).json({ error: "Somente o autor desta sugestão, o Host ou um Administrador podem responder." });
+      const replyRole = role || "author";
+      const reply = { id: crypto.randomUUID(), role: replyRole, author: role === "host" ? "HOST" : role === "admin" ? "ADMINISTRADOR " + identity(req).toUpperCase() : "AUTOR DA SUGESTÃO · " + String(item.name || "Autor").toUpperCase(), text: message, createdAt: new Date().toISOString() };
       item.replies = Array.isArray(item.replies) ? item.replies : [];
       item.replies.push(reply);
       await put("suggestions/" + id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });
@@ -38,7 +46,9 @@ module.exports = async (req, res) => {
     if (text.length < 3 || text.length > 600) return res.status(400).json({ error: "A descrição deve ter entre 3 e 600 caracteres." });
     try {
       const authenticatedRole = role(req);
-      const item = { id: crypto.randomUUID(), name, text, category, ...(authenticatedRole ? { authorRole: authenticatedRole, authorName: authenticatedRole === "admin" ? identity(req) : "HOST" } : {}), createdAt: new Date().toISOString(), replies: [] };
+      const ownerToken = String((req.body && req.body.ownerToken) || "");
+      if (ownerToken.length < 32 || ownerToken.length > 160) return res.status(400).json({ error: "Não foi possível validar a autoria desta sugestão. Atualize a página e tente novamente." });
+      const item = { id: crypto.randomUUID(), name, text, category, ownerTokenHash: crypto.createHash("sha256").update(ownerToken).digest("hex"), ...(authenticatedRole ? { authorRole: authenticatedRole, authorName: authenticatedRole === "admin" ? identity(req) : "HOST" } : {}), createdAt: new Date().toISOString(), replies: [] };
       await put("suggestions/" + item.id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });
       return res.status(201).json({ ok: true, suggestion: item });
     } catch (error) {
