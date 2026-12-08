@@ -1,6 +1,6 @@
 (() => {
   const $ = (s) => document.querySelector(s);
-  const state = { area: "guest", tab: "Início", suggestionMode: null, updateRequired: null, updateOverlayOpen: false, suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, modsError: "", modsWarning: 0, desktopDetectedSource: null, desktopDetectionLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
+  const state = { area: "guest", tab: "Início", suggestionMode: null, updateRequired: null, updateOverlayOpen: false, suggestions: [], suggestionsLoaded: false, diagnostics: [], diagnosticsLoaded: false, diagnosticsLoading: false, mods: [], modsLoaded: false, modsLoading: false, modsError: "", modsWarning: 0, desktopDetectedSource: (() => { try { return JSON.parse(localStorage.getItem("sundash-desktop-detected-source") || "null"); } catch (_) { return null; } })(), desktopDetectedInstallations: [], desktopDetectionLoading: false, desktopProfileMessage: "A detecção ainda não foi executada neste computador.", desktopPreferredSource: "", desktopPreferredLoading: false, activeMods: JSON.parse(localStorage.getItem("sundash-active-mods") || "[]") };
   if (window.SunDashDesktop) {
     document.documentElement.classList.add("desktop-app");
     const desktopVersionLabel = document.querySelector("#sundash-version-label");
@@ -340,22 +340,35 @@
     state.tab = tab;
     if (tab !== "Sugestões") state.suggestionMode = null;
     render();
-    if (tab === "Perfil" && window.SunDashDesktop) refreshDesktopProfileDetection();
+    if (tab === "Perfil" && window.SunDashDesktop) loadDesktopProfilePreferences();
+  }
+  async function loadDesktopProfilePreferences() {
+    if (!window.SunDashDesktop || state.desktopPreferredLoading) return;
+    state.desktopPreferredLoading = true;
+    try {
+      if (typeof window.SunDashDesktop.getPreferredGame === "function") state.desktopPreferredSource = await window.SunDashDesktop.getPreferredGame() || "";
+    } catch (_) {}
+    finally { state.desktopPreferredLoading = false; if (state.tab === "Perfil") render(); }
   }
   async function refreshDesktopProfileDetection() {
     if (!window.SunDashDesktop || state.desktopDetectionLoading) return;
     state.desktopDetectionLoading = true;
+    state.desktopProfileMessage = "Procurando instalações da Steam, Epic Games e Xbox / Microsoft Store…";
     render();
     try {
       const result = await window.SunDashDesktop.getGameInstallInfo();
       const installs = Array.isArray(result.installed) ? result.installed : [];
-      state.desktopDetectedSource = installs.find(item => item.source === result.selected) || installs[0] || null;
-    } catch (_) {
+      state.desktopDetectedInstallations = installs;
+      state.desktopDetectedSource = installs.find(item => item.source === result.selected) || null;
+      state.desktopProfileMessage = result.message || (state.desktopDetectedSource ? "Among Us encontrado." : "Among Us não foi encontrado.");
+      if (state.desktopDetectedSource) localStorage.setItem("sundash-desktop-detected-source", JSON.stringify(state.desktopDetectedSource));
+      else localStorage.removeItem("sundash-desktop-detected-source");
+    } catch (error) {
+      state.desktopDetectedInstallations = [];
       state.desktopDetectedSource = null;
-    } finally {
-      state.desktopDetectionLoading = false;
-      if (state.tab === "Perfil") render();
-    }
+      state.desktopProfileMessage = error.message || "Falha ao detectar o jogo.";
+      localStorage.removeItem("sundash-desktop-detected-source");
+    } finally { state.desktopDetectionLoading = false; if (state.tab === "Perfil") render(); }
   }
   function renderNav() {
     navigation.innerHTML = tabs().map(tab => `<button class="nav-button ${state.tab === tab ? "active" : ""}" data-tab="${tab}"><span class="nav-icon">${icons[tab] || "•"}</span>${tab}</button>`).join("");
@@ -461,15 +474,21 @@
   function settings() {
     const currentTheme = localStorage.getItem("sundash-theme") === "light" ? "light" : "dark";
     const desktop = !!window.SunDashDesktop;
-    const pcTools = desktop ? '<div class="desktop-game-tools"><div class="settings-row"><div><strong>Detectar Among Us no PC</strong><small>Procura instalações Steam, Epic Games e Xbox / Microsoft Store, incluindo bibliotecas e outros discos.</small><p class="form-note" id="desktop-game-status">Ainda não foi feita a detecção neste computador.</p></div><button class="button-primary" id="desktop-detect-game" type="button">Detectar jogo</button></div><div class="settings-row"><div><strong>Origem preferida do jogo</strong><small>Escolha qual instalação abrir quando houver mais de uma.</small></div><select id="desktop-game-source" class="theme-option" aria-label="Origem preferida"><option value="">Automática</option><option value="steam">Steam</option><option value="epic">Epic Games</option><option value="xbox">Xbox / Microsoft Store</option></select></div><div class="settings-row"><div><strong>BepInEx e sistemas de mods Windows</strong><small>Verifica BepInEx IL2CPP, Unity Doorstop e a pasta de plugins. O pacote BepInEx IL2CPP x64 é baixado automaticamente ao iniciar. A instalação na pasta do jogo acontece quando você abrir Among Us com mods selecionados.</small><p class="form-note" id="desktop-loader-status">Baixando o pacote BepInEx IL2CPP x64 ao iniciar o SunDash…</p></div><button class="button-secondary" id="desktop-check-loader" type="button">Verificar loader</button></div></div>' : '';
+    const pcTools = "";
     return `<section class="panel settings-panel"><p class="eyebrow">PREFERÊNCIAS</p><h3>Configurações</h3><p>Personalize a aparência e consulte os diagnósticos técnicos do SunDash.</p><div class="settings-row theme-settings-row"><div><strong>Tema de cor</strong><small>Escolha entre o tema escuro e o tema branco. A preferência fica salva neste dispositivo.</small></div><div class="theme-options" role="group" aria-label="Escolher tema"><button type="button" class="theme-option ${currentTheme === "dark" ? "active" : ""}" data-theme-choice="dark" aria-pressed="${currentTheme === "dark"}">🌙 Escuro</button><button type="button" class="theme-option ${currentTheme === "light" ? "active" : ""}" data-theme-choice="light" aria-pressed="${currentTheme === "light"}">☀️ Branco</button></div></div><div class="settings-row desktop-update-row" data-desktop-only><div><strong>Atualizações do SunDash para PC</strong><small>O aplicativo procura atualizações automaticamente ao abrir. Você também pode verificar manualmente aqui.</small><p class="form-note" id="desktop-update-status">O SunDash verifica atualizações automaticamente ao abrir.</p></div><button class="button-primary" id="desktop-check-updates" type="button">Verificar atualizações</button></div>${pcTools}<div class="settings-row"><div><strong>Diagnóstico do jogo</strong><small>Gera um relatório com as etapas do FusionCore, arquivos do BepInEx, DLLs instaladas e logs disponíveis. Reproduza a falha e exporte o relatório logo depois.</small></div><button class="button-secondary" id="settings-export-diagnostics" type="button">Exportar diagnóstico</button></div><div class="settings-row"><div><strong>Bibliotecas e créditos</strong><small>Os créditos identificam projetos e licenças. Para conferir se os componentes do loader estão realmente dentro deste APK, use a verificação abaixo.</small></div><button class="button-primary" id="check-loader-components" type="button">Verificar componentes</button></div><div id="loader-components-status" class="form-note" role="status">Ainda não foi feita uma verificação neste aparelho.</div><p class="form-note">As opções de conta, Google Play Games e vinculação do Among Us foram movidas para Perfil.</p></section><section class="panel third-party-panel"><p class="eyebrow">BIBLIOTECAS E CRÉDITOS</p><h3>Componentes e projetos de terceiros</h3><p class="third-party-intro">A lista abaixo identifica dependências e seus projetos de origem. Ela é uma página de atribuição e licenças; a presença e integridade dos arquivos no APK são verificadas pelo botão acima.</p><div class="third-party-list"><div class="third-party-item"><div class="third-party-heading"><strong>.NET 10.0.12 (Microsoft)</strong><span class="third-party-license">MIT</span></div><div class="third-party-actions"><a class="third-party-link" href="https://github.com/dotnet/dotnet/blob/main/LICENSE.TXT" target="_blank" rel="noopener">licença</a><a class="third-party-link" href="https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT" target="_blank" rel="noopener">avisos de terceiros</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>BepInEx (BepInExFusion, All-Of-Us-Mods)</strong><span class="third-party-license">LGPL-2.1</span></div><small>Runtime IL2CPP · github.com/All-Of-Us-Mods/BepInExFusion</small><div class="third-party-actions"><a class="third-party-link" href="https://github.com/All-Of-Us-Mods/BepInExFusion/blob/master/LICENSE" target="_blank" rel="noopener">licença</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>Il2CppInterop</strong><span class="third-party-license">LGPL-3.0</span></div><small>github.com/XtraCube/Il2CppInterop</small><div class="third-party-actions"><a class="third-party-link" href="https://github.com/XtraCube/Il2CppInterop" target="_blank" rel="noopener">licença / fonte</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>MonoMod e HarmonyX</strong><span class="third-party-license">MIT</span></div><div class="third-party-actions"><a class="third-party-link" href="https://github.com/All-Of-Us-Mods/MonoMod" target="_blank" rel="noopener">MonoMod</a><a class="third-party-link" href="https://github.com/BepInEx/HarmonyX" target="_blank" rel="noopener">HarmonyX</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>Dobby (jmpews)</strong><span class="third-party-license">Apache-2.0</span></div><div class="third-party-actions"><a class="third-party-link" href="https://github.com/jmpews/Dobby/blob/master/LICENSE" target="_blank" rel="noopener">licença</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>Cpp2IL · LibCpp2IL · AsmResolver · Iced · Disarm · Capstone</strong><span class="third-party-license">MIT*</span></div><small>Ferramentas de análise e metadados. Consulte as licenças individuais.</small><div class="third-party-actions"><a class="third-party-link" href="https://github.com/SamboyCoding/Cpp2IL" target="_blank" rel="noopener">Cpp2IL</a><a class="third-party-link" href="https://github.com/Washi1337/AsmResolver" target="_blank" rel="noopener">AsmResolver</a><a class="third-party-link" href="https://github.com/icedland/iced" target="_blank" rel="noopener">Iced</a><a class="third-party-link" href="https://github.com/SamboyCoding/Disarm" target="_blank" rel="noopener">Disarm</a><a class="third-party-link" href="https://github.com/capstone-engine/capstone" target="_blank" rel="noopener">Capstone</a></div></div><div class="third-party-item"><div class="third-party-heading"><strong>Unity 2022.3.62f3 (Unity Technologies)</strong><span class="third-party-license">termos Unity</span></div><small>Bibliotecas de referência e libunity originais, sem alterações</small><div class="third-party-actions"><a class="third-party-link" href="https://unity.com/legal/terms-of-service" target="_blank" rel="noopener">termos Unity</a></div></div></div><p class="third-party-footnote">* O conjunto de ferramentas pode conter dependências com licenças próprias. A inclusão de um crédito não significa, por si só, que o componente esteja instalado ou que um mod tenha sido carregado.</p></section>`;
   }
   function profile() {
     if (window.SunDashDesktop) {
       const detected = state.desktopDetectedSource;
-      const sourceLabel = detected ? detected.label : "Não detectado";
-      const sourceHelp = state.desktopDetectionLoading ? "Verificando as instalações disponíveis…" : detected ? "Esta é a loja/versão de instalação que o SunDash selecionou para iniciar o Among Us." : "Nenhuma instalação foi encontrada. Verifique se o Among Us está instalado pela Steam, Epic Games ou Xbox / Microsoft Store.";
-      return `<section class="panel profile-panel"><p class="eyebrow">DETECÇÃO DO JOGO</p><h3>Perfil</h3><div class="settings-row"><div><strong>Among Us detectado por</strong><small>${escapeHtml(sourceHelp)}</small><span class="tag" style="display:inline-flex;margin-top:9px">${escapeHtml(sourceLabel)}</span></div><button class="button-secondary" id="profile-refresh-game" type="button">${state.desktopDetectionLoading ? "Verificando…" : "Atualizar detecção"}</button></div></section>`;
+      const sourceLabel = detected ? detected.label : "Ainda não verificado";
+      const sourceHelp = detected ? "Instalação selecionada na última verificação manual." : state.desktopProfileMessage;
+      const installations = state.desktopDetectedInstallations.length ? state.desktopDetectedInstallations.map(item => `<span class="tag" style="display:inline-flex;margin:3px 6px 3px 0">${escapeHtml(item.label)} · ${item.exe ? "Encontrado" : "Sem executável"} · ${item.canInstallMods ? "Pasta gravável" : "Sem acesso para mods"}</span>`).join("") : "";
+      return `<section class="panel profile-panel"><p class="eyebrow">PERFIL DO PC</p><h3>Among Us e instalação</h3>
+        <div class="settings-row"><div><strong>Among Us detectado por</strong><small>${escapeHtml(sourceHelp)}</small><span class="tag" style="display:inline-flex;margin-top:9px">${escapeHtml(sourceLabel)}</span></div><button class="button-primary" id="profile-refresh-game" type="button">${state.desktopDetectionLoading ? "Verificando…" : "Verificar jogo"}</button></div>
+        <div id="desktop-game-status" class="form-note" role="status">${escapeHtml(state.desktopProfileMessage)}${installations ? `<div style="margin-top:8px">${installations}</div>` : ""}</div>
+        <div class="settings-row"><div><strong>Origem preferida do jogo</strong><small>Escolha qual instalação o SunDash deve abrir quando houver mais de uma. “Automática” usa a melhor instalação encontrada.</small></div><select id="desktop-game-source" class="theme-option" aria-label="Origem preferida" ${state.desktopPreferredLoading ? "disabled" : ""}><option value="" ${state.desktopPreferredSource === "" ? "selected" : ""}>Automática</option><option value="steam" ${state.desktopPreferredSource === "steam" ? "selected" : ""}>Steam</option><option value="epic" ${state.desktopPreferredSource === "epic" ? "selected" : ""}>Epic Games</option><option value="xbox" ${state.desktopPreferredSource === "xbox" ? "selected" : ""}>Xbox / Microsoft Store</option></select></div>
+        <div class="settings-row"><div><strong>BepInEx e mods do Windows</strong><small>Confira BepInEx IL2CPP x64, Unity Doorstop e a pasta de plugins instalados no jogo selecionado.</small><p class="form-note" id="desktop-loader-status">A verificação só acontece quando você clicar no botão.</p></div><button class="button-secondary" id="desktop-check-loader" type="button">Verificar BepInEx</button></div>
+      </section>`;
     }
     const linkReceived = localStorage.getItem("sundash-account-link-ack-v2") === "1" && !!localStorage.getItem("sundash-account-link-store");
     const platform = localStorage.getItem("sundash-account-link-store") || "";
@@ -724,16 +743,20 @@
         else notify("Não foi possível abrir o Google Play Games neste aparelho.");
       } else window.open("https://play.google.com/store/apps/details?id=com.google.android.play.games", "_blank", "noopener");
     });
-    const desktopDetect = $("#desktop-detect-game");
+    const desktopDetect = $("#profile-refresh-game");
     if (desktopDetect) desktopDetect.addEventListener("click", async () => {
-      const output = $("#desktop-game-status"); desktopDetect.disabled = true; desktopDetect.textContent = "Procurando…";
-      try { const result = await window.SunDashDesktop.getGameInstallInfo(); const installs = Array.isArray(result.installed) ? result.installed : []; const chosen = installs.find(item => item.source === result.selected) || installs[0];
-        if (output) output.innerHTML = installs.length ? installs.map(item => `<span class="tag" style="display:inline-flex;margin:3px 6px 3px 0">${escapeHtml(item.label)} · ${item.exe ? "Encontrado" : "Sem executável"} · ${item.canInstallMods ? "Pasta gravável" : "Sem acesso para mods"}</span>`).join("") + `<p>${escapeHtml(result.message || "")}</p>` : escapeHtml(result.message || "Among Us não foi encontrado.");
-        const source = $("#desktop-game-source"); if (source) source.value = result.selected || ""; notify(chosen ? "Among Us detectado: " + chosen.label + "." : "Não encontrei o Among Us nas lojas verificadas.");
-      } catch (error) { if (output) output.textContent = error.message || "Falha ao detectar o jogo."; } finally { desktopDetect.disabled = false; desktopDetect.textContent = "Detectar jogo"; }
+      desktopDetect.disabled = true; desktopDetect.textContent = "Verificando…";
+      await refreshDesktopProfileDetection();
+      desktopDetect.disabled = false; desktopDetect.textContent = "Verificar jogo";
     });
     const desktopSource = $("#desktop-game-source");
-    if (desktopSource) desktopSource.addEventListener("change", async () => { if (!desktopSource.value) return; try { await window.SunDashDesktop.setPreferredGame(desktopSource.value); notify("Origem preferida atualizada."); } catch (error) { notify(error.message || "Não foi possível salvar a preferência."); } });
+    if (desktopSource) desktopSource.addEventListener("change", async () => {
+      try {
+        await window.SunDashDesktop.setPreferredGame(desktopSource.value);
+        state.desktopPreferredSource = desktopSource.value;
+        notify(desktopSource.value ? "Origem preferida atualizada." : "Origem preferida definida como automática.");
+      } catch (error) { notify(error.message || "Não foi possível salvar a preferência."); desktopSource.value = state.desktopPreferredSource; }
+    });
     const desktopLoader = $("#desktop-check-loader");
     if (desktopLoader) desktopLoader.addEventListener("click", async () => { const output = $("#desktop-loader-status"); desktopLoader.disabled = true; desktopLoader.textContent = "Verificando…"; try { const report = await window.SunDashDesktop.getLoaderStatus(); if (output) output.innerHTML = (report.components || []).map(item => `<span class="tag" style="display:inline-flex;margin:3px 6px 3px 0">${item.ok ? "✓" : "✕"} ${escapeHtml(item.name)}</span>`).join("") + `<p>${escapeHtml(report.message || (report.ready ? "BepInEx detectado." : "BepInEx ainda não está instalado."))}</p>`; notify(report.ready ? "BepInEx detectado." : "O loader ainda não está completo."); } catch (error) { if (output) output.textContent = error.message || "Falha ao verificar o loader."; } finally { desktopLoader.disabled = false; desktopLoader.textContent = "Verificar loader"; } });
     const loaderCheck = $("#check-loader-components");
@@ -899,17 +922,7 @@
     if(launch){
       if (await mustBlockLaunchForUpdate() || state.updateRequired) { showUpdateRequired(); notify("Atualize o SunDash ou o Among Us antes de jogar."); return; }
       const hasAccountLink = localStorage.getItem("sundash-account-link-ack-v2") === "1" && !!localStorage.getItem("sundash-account-link-store");
-      let steamGameDetected = false;
-      if (window.SunDashDesktop && typeof window.SunDashDesktop.getGameInstallInfo === "function") {
-        try {
-          const gameInfo = await window.SunDashDesktop.getGameInstallInfo();
-          const installs = Array.isArray(gameInfo.installed) ? gameInfo.installed : [];
-          const selectedInstall = installs.find(item => item.source === gameInfo.selected);
-          steamGameDetected = (selectedInstall || installs[0])?.source === "steam";
-        } catch (_) {
-          steamGameDetected = false;
-        }
-      }
+      const steamGameDetected = Boolean(window.SunDashDesktop && state.desktopDetectedSource && state.desktopDetectedSource.source === "steam");
       // Se o SunDash identificou a instalação selecionada como Steam, não exibe
       // o aviso de convidado: a abertura será feita pela própria conta Steam.
       if (!hasAccountLink && !steamGameDetected && !(await confirmGuestLaunch())) return;
@@ -961,7 +974,7 @@
           if(status)status.textContent="A abertura direta está disponível no APK Android. No PC, abra Among Us normalmente; integração de mods para Windows ainda não está pronta.";
           notify("Use o APK SunDash no Android para abrir o jogo pelo launcher.");
         }
-      }catch(error){if(status)status.textContent="Não foi possível abrir o jogo neste dispositivo.";notify("Falha ao abrir Among Us.");}
+      }catch(error){const detail = error && error.message ? error.message : "Erro desconhecido."; if(status)status.textContent="Falha ao abrir Among Us: " + detail; notify("Falha ao abrir Among Us: " + detail);}
       finally{setTimeout(hideDashKoreLaunching,1800);launch.disabled=false;launch.textContent="▶ Abrir Among Us";}
     }
 
