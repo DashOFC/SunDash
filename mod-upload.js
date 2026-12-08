@@ -1,7 +1,9 @@
 import { upload } from "https://esm.sh/@vercel/blob@2.3.0/client";
 
-async function readDroppedEntry(entry, prefix = "") {
-  const relativePath = prefix + entry.name;
+async function readDroppedEntry(entry, prefix = "", omitDirectoryName = false) {
+  const relativePath = prefix
+    ? prefix + "/" + entry.name
+    : (omitDirectoryName ? "" : entry.name);
   if (entry.isFile) {
     const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
     return [{ file, path: relativePath }];
@@ -14,8 +16,7 @@ async function readDroppedEntry(entry, prefix = "") {
     if (!batch.length) break;
     children.push(...batch);
   }
-  const childPrefix = prefix ? relativePath + "/" : "";
-  const nested = await Promise.all(children.map(child => readDroppedEntry(child, childPrefix)));
+  const nested = await Promise.all(children.map(child => readDroppedEntry(child, relativePath, false)));
   return nested.flat();
 }
 
@@ -27,7 +28,7 @@ async function collectDroppedItems(dataTransfer) {
     const entry = typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null;
     if (entry) {
       if (entry.isDirectory && !folderName) folderName = entry.name;
-      collected.push(...await readDroppedEntry(entry));
+      collected.push(...await readDroppedEntry(entry, "", entry.isDirectory));
     } else {
       const file = item.getAsFile && item.getAsFile();
       if (file) collected.push({ file, path: file.name });
