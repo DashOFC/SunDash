@@ -46,8 +46,10 @@ async function createZipFromFiles(files, folderName, note) {
   const { default: JSZip } = await import("https://esm.sh/jszip@3.10.1");
   const zip = new JSZip();
   let totalBytes = 0;
-  const paths = list.map(file => {
-    const parts = (file.webkitRelativePath || file.name).split("/").filter(Boolean);
+  const paths = list.map(item => {
+    const file = item.file || item;
+    const rawPath = item.path || file.webkitRelativePath || file.name;
+    const parts = rawPath.split("/").filter(Boolean);
     if (parts.length > 1) parts.shift();
     return { file, path: parts.join("/") || file.name };
   });
@@ -122,11 +124,7 @@ if (dropZone) {
       if (isSingleFile && /\.(dll|zip)$/i.test(dropped.files[0].file.name)) {
         selected = dropped.files[0].file;
       } else {
-        const folderFiles = dropped.files.map(item => {
-          Object.defineProperty(item.file, "webkitRelativePath", { configurable: true, value: item.path });
-          return item.file;
-        });
-        selected = await createZipFromFiles(folderFiles, dropped.folderName || "SunDash-Mod", note);
+        selected = await createZipFromFiles(dropped.files, dropped.folderName || "SunDash-Mod", note);
       }
       if (selected.size > 100 * 1024 * 1024) throw new Error("O pacote ficou maior que o limite de 100 MB. Reduza os arquivos e tente novamente.");
       assignSelectedFile(input, selected);
