@@ -10,7 +10,7 @@ module.exports=async(req,res)=>{
   if(!pathname.startsWith("mods/files/") || pathname.includes("..")) return res.status(400).json({error:"Caminho do arquivo inválido."});
   const fileName=String(body.fileName||pathname.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120);
   const name=String(body.name||"").trim().slice(0,70);
-  if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.dll$/i.test(fileName) || fileName.includes("..")) return res.status(400).json({error:"Publique somente uma DLL de plugin com nome de arquivo válido."});
+  if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.(dll|zip)$/i.test(fileName) || fileName.includes("..")) return res.status(400).json({error:"Publique uma DLL ou um ZIP com nome de arquivo válido."});
   const detail=String(body.detail||"").trim().slice(0,400);
   const allowedPlatforms = ["android","windows"];
   const platforms = Array.isArray(body.platforms) ? [...new Set(body.platforms.filter(value => allowedPlatforms.includes(value)))] : ["android"];
