@@ -18,7 +18,7 @@ The public EriMods repository README says it contains published releases, the do
 - Its JavaScript bridge exposes `openAmongUs()`, which launches package `com.innersloth.spacemafia`.
 - The web app stores selected mod IDs in localStorage and sends the selected catalog records to the Android bridge when the player taps Open Among Us.
 - The Android launcher downloads selected `.dll` files through `/api/mod-download` and places them in the installed game's FusionCore `BepInEx/plugins` directory before the bootstrap starts.
-- The native installer currently accepts direct `.dll` files only. ZIP/7Z/JSON packages are not unpacked as plugins.
+- The native Android installer accepts direct `.dll` files and `.zip` packages containing one or more managed plugin DLLs. ZIP extraction rejects absolute paths, traversal segments, duplicate DLL names, non-DLL entries, corrupted archives, and oversized expanded content. ZIP packages containing configs/assets are not yet supported.
 - FusionCore's IL2CPP BepInEx chainloader is responsible for discovering and loading plugins from `BepInEx/plugins` after Unity/IL2CPP initializes.
 
 ## Open-source Android runtime candidate
@@ -73,9 +73,17 @@ Prefer integrating the documented open-source FusionCore/BepInEx Android stack a
 
 ## Current native plugin staging (SunDash 1.2.2)
 
-- The Android button passes selected mod IDs and filenames to `FusionLaunchActivity`.
+- The Android button passes selected mod IDs, filenames, names, versions, kinds, and platform declarations to `FusionLaunchActivity`.
 - `SunDashModInstaller` downloads each selected direct DLL from the private Blob-backed API over HTTPS, validates a PE/.NET header, and stages the DLLs under the app-scoped `FusionCore/<game-package>/BepInEx/plugins` directory.
-- The installer tracks only files it previously managed, so it does not delete unrelated files in the BepInEx plugins directory.
-- A selected non-DLL file is rejected with an explicit error; it is not silently treated as a loaded mod.
+- The installer tracks only DLLs it previously managed, including DLLs extracted from selected ZIP packages, so it does not delete unrelated files in the BepInEx plugins directory.
+- Android accepts direct DLLs or ZIP archives containing only plugin DLLs. Windows-only mods and ZIPs with unsupported non-DLL content are rejected with an explicit error.
 - After receiving a valid Account Management return link, the site returns to SunDash and starts Among Us through FusionCore. This is only a launch handoff: account merging remains controlled by Innersloth, and Among Us signs in using the active Android platform account.
 - These code paths have been built, but real plugin execution still requires an on-device test with a DLL built for Android/ARM64, the game's IL2CPP runtime, and the installed Among Us version. A successful download or game launch is not proof that a plugin loaded.
+
+
+## Android ZIP package contract (SunDash 1.3.5)
+
+- A published Android ZIP must contain one or more managed `.dll` plugin assemblies and no other file types.
+- DLLs may be inside subfolders; the installer safely extracts each DLL into `BepInEx/plugins` using its basename.
+- Duplicate basenames, path traversal, absolute paths, corrupt archives, more than 200 entries, or more than 200 MB expanded content are rejected before the managed plugin set is changed.
+- The installer validates the PE/CLR managed-assembly headers. This does not prove that a plugin is compatible with Android ARM64, the installed Among Us build, FusionCore's .NET 10 runtime, or BepInEx Fusion. Those requirements still need to be verified and tested per mod.

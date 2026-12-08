@@ -342,7 +342,7 @@
   function home() {
     return `<section class="hero"><p class="eyebrow">SUA COMUNIDADE, SEU ESPAÇO</p><h2>Bem-vindo ao <span class="cyan">SunDash</span> ☀</h2><p>Um espaço para descobrir novidades, acompanhar mods e compartilhar ideias com a comunidade. O projeto está começando — fique por perto!</p><div class="hero-actions"><button class="button-primary" data-go="Mods">Explorar mods <span aria-hidden="true">→</span></button><button class="button-secondary" data-go="Sugestões">Enviar sugestão</button><button class="button-primary site-download-cta" data-go="Download" type="button">⬇ Download</button></div></section>
     <div class="section-heading"><div><h2>Seu painel</h2><p>Um resumo rápido da comunidade SunDash.</p></div></div>
-    <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong id="sundash-version">${window.SunDashDesktop ? "1.0.10" : "1.3.4"}</strong><span>Versão do SunDash</span></article></div>
+    <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong id="sundash-version">${window.SunDashDesktop ? "1.0.10" : "1.3.5"}</strong><span>Versão do SunDash</span></article></div>
     <section class="panel"><h3>Novidades</h3><p>Estamos preparando o espaço para receber os primeiros mods e ideias da comunidade. Use a aba <b>Mods</b> para acompanhar as publicações e <b>Sugestões</b> para mandar sua ideia.</p></section>`;
   }
   function isModActive(id) { return state.activeMods.includes(id); }
@@ -393,7 +393,7 @@
       if (!Array.isArray(data.mods)) throw new Error("O catálogo não retornou uma lista de mods válida.");
       state.mods = data.mods.filter(mod => mod && typeof mod.id === "string" && typeof mod.name === "string");
       state.modsWarning = Number(data.warnings || 0);
-      const installableIds = new Set(state.mods.filter(mod => /\.dll$/i.test(String(mod.fileName || "")) && isModCompatibleWithCurrentPlatform(mod)).map(mod => mod.id));
+      const installableIds = new Set(state.mods.filter(mod => (window.SunDashNative ? /\.(dll|zip)$/i.test(String(mod.fileName || "")) : /\.dll$/i.test(String(mod.fileName || ""))) && isModCompatibleWithCurrentPlatform(mod)).map(mod => mod.id));
       const requiredIds = state.mods.filter(mod => mod.required === true && installableIds.has(mod.id)).map(mod => mod.id);
       state.activeMods = [...new Set([...state.activeMods.filter(id => installableIds.has(id)), ...requiredIds])];
       localStorage.setItem("sundash-active-mods", JSON.stringify(state.activeMods));
@@ -850,15 +850,15 @@
             launch.disabled=false;launch.textContent="▶ Abrir Among Us";
             return;
           }
-          const selectedMods=state.mods.filter(m=>isModActive(m.id));
-          const invalidMod=selectedMods.find(m=>!String(m.fileName||"").toLowerCase().endsWith(".dll"));
+          const selectedMods=state.mods.filter(m=>isModActive(m.id) && isModCompatibleWithCurrentPlatform(m));
+          const invalidMod=selectedMods.find(m=>!/\.dll$|\.zip$/i.test(String(m.fileName||"")));
           if(invalidMod){
-            if(status)status.textContent="O mod \"" + invalidMod.name + "\" não é uma DLL direta. ZIP/7Z/JSON ainda não são instalados pelo loader.";
-            notify("Este arquivo ainda não pode ser carregado pelo SunDash.");
+            if(status)status.textContent="O mod \"" + invalidMod.name + "\" não é uma DLL ou pacote ZIP válido para Android.";
+            notify("Este arquivo não pode ser instalado no Android.");
             launch.disabled=false;launch.textContent="▶ Abrir Among Us";
             return;
           }
-          const payload=JSON.stringify(selectedMods.map(m=>({id:m.id,fileName:m.fileName,name:m.name,version:m.version,kind:m.kind})));
+          const payload=JSON.stringify(selectedMods.map(m=>({id:m.id,fileName:m.fileName,name:m.name,version:m.version,kind:m.kind,platforms:m.platforms})));
           showDashKoreLaunching();
           const result=window.SunDashNative.openAmongUs(payload);
           if (result === "loader_opened") {

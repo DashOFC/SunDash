@@ -49,51 +49,37 @@ public final class SunDashModInstaller {
         final String id;
         final String fileName;
         final String name;
+        final boolean zip;
 
         ModFile(String id, String fileName, String name) {
             this.id = id;
             this.fileName = fileName;
             this.name = name;
+            this.zip = fileName.toLowerCase(Locale.ROOT).endsWith(".zip");
         }
     }
 
     private SunDashModInstaller() {}
 
     public static int installSelectedMods(Context context, String payload, String bepInExDirectory, String dotnetDirectory, ProgressListener listener) throws Exception {
-        SunDashDiagnostics.mark(context, "mod_install_started", "Parsing selected mod list");
+        SunDashDiagnostics.mark(context, "mod_install_started", "Parsing selected Android mod list");
         List<ModFile> selected = parseSelectedMods(payload);
-        if (bepInExDirectory == null || bepInExDirectory.trim().isEmpty()) {
-            throw new IOException("O FusionCore não informou a pasta BepInEx.");
-        }
-        File bepinexRoot = new File(bepInExDirectory);
-        if (!bepinexRoot.isDirectory()) {
-            throw new IOException("O FusionCore não extraiu a pasta BepInEx esperada: " + bepinexRoot.getAbsolutePath());
-        }
-        validateBepInExRuntime(bepinexRoot, dotnetDirectory, context);
-        File pluginRoot = new File(bepinexRoot, "plugins");
-        if (!pluginRoot.isDirectory() && !pluginRoot.mkdirs()) {
-            throw new IOException("Não foi possível criar a pasta de plugins do BepInEx.");
-        }
-        Log.i(TAG, "Installing selected plugins into " + pluginRoot.getAbsolutePath());
+        if (bepInExDirectory == null || bepInExDirectory.trim().isEmpty()) throw new IOException("O FusionCore não informou a pasta BepInEx.");
+        File bepInExRoot = new File(bepInExDirectory);
+        if (!bepInExRoot.isDirectory()) throw new IOException("O FusionCore não extraiu a pasta BepInEx esperada: " + bepInExRoot.getAbsolutePath());
+        validateBepInExRuntime(bepInExRoot, dotnetDirectory, context);
+        File pluginRoot = new File(bepInExRoot, "plugins");
+        if (!pluginRoot.isDirectory() && !pluginRoot.mkdirs()) throw new IOException("Não foi possível criar a pasta de plugins do BepInEx.");
 
         SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Set<String> oldManaged = new HashSet<>(preferences.getStringSet(PREF_MANAGED_FILES, new HashSet<>()));
-        Set<String> nextManaged = new HashSet<>();
-        for (ModFile mod : selected) nextManaged.add(mod.fileName);
-
-        // Never overwrite a plugin that was placed there outside SunDash.
-        for (ModFile mod : selected) {
-            File destination = new File(pluginRoot, mod.fileName);
-            if (destination.exists() && !oldManaged.contains(mod.fileName)) {
-                throw new IOException("Já existe um arquivo com o nome " + mod.fileName
-                        + " na pasta BepInEx/plugins. Renomeie o arquivo existente antes de continuar.");
-            }
-        }
-
         File stage = new File(pluginRoot, ".sundash-stage-" + UUID.randomUUID());
-        if (!stage.mkdirs()) throw new IOException("Não foi possível preparar a instalação dos mods.");
-
+        File expanded = new File(stage, "expanded");
+        if (!expanded.mkdirs()) throw new IOException("Não foi possível preparar a instalação dos mods.");
         boolean committed = false;
+        Set<String> nextManaged = new HashSet<>();
+        List<File> stagedAssemblies = new ArrayList<>();
+        Set<String> seenNames = new HashSet<>();
         try {
             int index = 0;
             for (ModFile mod : selected) {
@@ -101,47 +87,45 @@ public final class SunDashModInstaller {
                 report(listener, "Baixando " + mod.name + " (" + index + "/" + selected.size() + ")…");
                 File downloaded = new File(stage, mod.fileName);
                 downloadMod(mod.id, downloaded);
-                validateManagedAssembly(downloaded);
+                if (mod.zip) {
+                    report(listener, "Extraindo pacote Android " + mod.name + "…");
+                    extractPluginArchive(downloaded, expanded, stagedAssemblies, seenNames);
+                } else {
+                    validateManagedAssembly(downloaded);
+                    addStagedAssembly(downloaded, mod.fileName, expanded, stagedAssemblies, seenNames);
+                }
             }
-
-            // Remove only files that SunDash installed during a previous launch.
+            for (File file : stagedAssemblies) nextManaged.add(file.getName());
+            for (String name : nextManaged) {
+                File destination = new File(pluginRoot, name);
+                if (destination.exists() && !oldManaged.contains(name)) {
+                    throw new IOException("Já existe um arquivo com o nome " + name + " na pasta BepInEx/plugins. Renomeie o arquivo existente antes de continuar.");
+                }
+            }
             for (String oldName : oldManaged) {
                 if (!isSafeDllName(oldName) || nextManaged.contains(oldName)) continue;
                 File old = new File(pluginRoot, oldName);
-                if (old.isFile() && !old.delete()) {
-                    throw new IOException("Não foi possível atualizar o mod anterior: " + oldName);
-                }
+                if (old.isFile() && !old.delete()) throw new IOException("Não foi possível atualizar o mod anterior: " + oldName);
             }
-
-            for (ModFile mod : selected) {
-                File source = new File(stage, mod.fileName);
-                File destination = new File(pluginRoot, mod.fileName);
-                if (destination.exists() && !destination.delete()) {
-                    throw new IOException("Não foi possível substituir a DLL anterior: " + mod.fileName);
-                }
-                if (!source.renameTo(destination)) {
-                    copyFile(source, destination);
-                    if (!source.delete()) Log.w(TAG, "Could not remove staged DLL: " + source.getAbsolutePath());
-                }
-            }
-
-            for (ModFile mod : selected) {
-                File installed = new File(pluginRoot, mod.fileName);
-                if (!installed.isFile() || installed.length() < 128L) {
-                    throw new IOException("A DLL não foi gravada corretamente em BepInEx/plugins: " + mod.fileName);
-                }
-                Log.i(TAG, "Verified plugin DLL: " + installed.getAbsolutePath() + " (" + installed.length() + " bytes)");
+            for (File source : stagedAssemblies) {
+                String name = source.getName();
+                File destination = new File(pluginRoot, name);
+                if (destination.exists() && !destination.delete()) throw new IOException("Não foi possível substituir a DLL anterior: " + name);
+                if (!source.renameTo(destination)) copyFile(source, destination);
+                if (!destination.isFile() || destination.length() < 128L) throw new IOException("A DLL não foi gravada corretamente em BepInEx/plugins: " + name);
+                Log.i(TAG, "Verified Android plugin DLL: " + destination.getAbsolutePath() + " (" + destination.length() + " bytes)");
             }
             preferences.edit().putStringSet(PREF_MANAGED_FILES, new HashSet<>(nextManaged)).apply();
             committed = true;
-            SunDashDiagnostics.mark(context, "mod_install_completed", "Verified " + selected.size() + " DLL(s) in " + pluginRoot.getAbsolutePath());
-            report(listener, selected.isEmpty()
-                    ? "Mods desativados removidos. Iniciando o jogo…"
-                    : "DLLs instaladas na pasta BepInEx/plugins.");
-            return selected.size();
+            SunDashDiagnostics.mark(context, "mod_install_completed", "Verified " + stagedAssemblies.size() + " Android plugin DLL(s) in " + pluginRoot.getAbsolutePath());
+            report(listener, stagedAssemblies.isEmpty() ? "Nenhum mod selecionado. Iniciando o jogo…" : "Plugins Android instalados e verificados na pasta BepInEx/plugins.");
+            return stagedAssemblies.size();
         } finally {
             deleteRecursively(stage);
-            if (!committed) { Log.w(TAG, "Plugin staging ended without committing the selected DLL set."); SunDashDiagnostics.mark(context, "mod_install_failed", "Installation did not commit; inspect FusionCore/SunDashMods logcat"); }
+            if (!committed) {
+                Log.w(TAG, "Plugin staging ended without committing the selected DLL set.");
+                SunDashDiagnostics.mark(context, "mod_install_failed", "Installation did not commit; inspect FusionCore/SunDashMods logcat");
+            }
         }
     }
 
@@ -175,7 +159,6 @@ public final class SunDashModInstaller {
         List<ModFile> result = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         Set<String> fileNames = new HashSet<>();
-
         for (int i = 0; i < array.length(); i++) {
             JSONObject item = array.getJSONObject(i);
             String id = item.optString("id", "").trim();
@@ -184,37 +167,80 @@ public final class SunDashModInstaller {
             JSONArray platforms = item.optJSONArray("platforms");
             if (platforms != null && platforms.length() > 0) {
                 boolean androidCompatible = false;
-                for (int platformIndex = 0; platformIndex < platforms.length(); platformIndex++) {
-                    if ("android".equalsIgnoreCase(platforms.optString(platformIndex, ""))) {
-                        androidCompatible = true;
-                        break;
-                    }
+                for (int p = 0; p < platforms.length(); p++) {
+                    if ("android".equalsIgnoreCase(platforms.optString(p, ""))) { androidCompatible = true; break; }
                 }
-                if (!androidCompatible) {
-                    throw new IOException("O mod " + name + " não foi publicado como compatível com Android.");
-                }
+                if (!androidCompatible) throw new IOException("O mod " + name + " não foi publicado como compatível com Android.");
             }
-
-            if (!id.matches("(?i)^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")) {
-                throw new IOException("Um dos mods selecionados tem um identificador inválido. Atualize a aba Mods.");
-            }
-            if (!isSafeDllName(fileName)) {
-                throw new IOException("O arquivo \"" + fileName + "\" não é uma DLL direta. Por enquanto o SunDash instala plugins .dll; ZIP/7Z/JSON ainda não são carregados.");
-            }
+            if (!id.matches("(?i)^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")) throw new IOException("Um dos mods selecionados tem um identificador inválido. Atualize a aba Mods.");
+            if (!isSafeManagedPackageName(fileName)) throw new IOException("O arquivo \"" + fileName + "\" não é uma DLL ou pacote ZIP válido para Android.");
             if (!ids.add(id)) continue;
-            if (!fileNames.add(fileName)) {
-                throw new IOException("Dois mods selecionados usam o mesmo nome de arquivo: " + fileName);
-            }
+            if (!fileNames.add(fileName.toLowerCase(Locale.ROOT))) throw new IOException("Dois mods selecionados usam o mesmo nome de arquivo: " + fileName);
             result.add(new ModFile(id, fileName, name.isEmpty() ? "Mod" : name));
         }
         return result;
     }
 
+    private static boolean isSafeManagedPackageName(String name) {
+        return name != null && !name.isEmpty() && name.length() <= 120 && !name.contains("..")
+                && name.matches("(?i)[A-Za-z0-9][A-Za-z0-9._-]*\\.(dll|zip)");
+    }
+
     private static boolean isSafeDllName(String name) {
-        if (name == null || name.isEmpty() || name.length() > 120) return false;
-        if (!name.matches("(?i)[A-Za-z0-9][A-Za-z0-9._-]*\\.dll")) return false;
-        String lower = name.toLowerCase(Locale.ROOT);
-        return lower.endsWith(".dll") && !lower.equals(".dll") && !name.contains("..");
+        return name != null && name.length() <= 120 && !name.contains("..")
+                && name.matches("(?i)[A-Za-z0-9][A-Za-z0-9._-]*\\.dll");
+    }
+
+    private static void addStagedAssembly(File source, String name, File expanded,
+                                          List<File> staged, Set<String> seenNames) throws IOException {
+        if (!isSafeDllName(name)) throw new IOException("Nome de DLL inválido no pacote: " + name);
+        if (!seenNames.add(name.toLowerCase(Locale.ROOT))) throw new IOException("O pacote contém DLLs duplicadas: " + name);
+        File target = new File(expanded, name);
+        copyFile(source, target);
+        validateManagedAssembly(target);
+        staged.add(target);
+    }
+
+    private static void extractPluginArchive(File archive, File expanded,
+                                             List<File> staged, Set<String> seenNames) throws IOException {
+        int entries = 0;
+        long totalBytes = 0L;
+        byte[] buffer = new byte[32 * 1024];
+        boolean foundDll = false;
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new BufferedInputStream(new FileInputStream(archive)))) {
+            java.util.zip.ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                if (++entries > 200) throw new IOException("O ZIP contém entradas demais (limite: 200).");
+                String entryName = entry.getName();
+                if (entryName == null || entryName.trim().isEmpty() || entry.isDirectory()) { zip.closeEntry(); continue; }
+                String normalized = entryName.replace('\\', '/');
+                if (normalized.startsWith("/") || normalized.matches("^[A-Za-z]:.*")) throw new IOException("O ZIP contém um caminho absoluto bloqueado.");
+                for (String segment : normalized.split("/")) {
+                    if (segment.equals("..") || segment.equals(".")) throw new IOException("O ZIP contém um caminho inseguro: " + entryName);
+                }
+                String leaf = normalized.substring(normalized.lastIndexOf('/') + 1);
+                if (!isSafeDllName(leaf)) throw new IOException("Este ZIP deve conter somente DLLs de plugin Android. Arquivo não permitido: " + leaf);
+                if (!seenNames.add(leaf.toLowerCase(Locale.ROOT))) throw new IOException("O ZIP contém DLLs duplicadas: " + leaf);
+                File target = new File(expanded, leaf);
+                long fileBytes = 0L;
+                try (FileOutputStream output = new FileOutputStream(target, false)) {
+                    int count;
+                    while ((count = zip.read(buffer)) != -1) {
+                        fileBytes += count; totalBytes += count;
+                        if (fileBytes > MAX_MOD_BYTES || totalBytes > 200L * 1024L * 1024L) throw new IOException("O conteúdo extraído do ZIP ultrapassa o limite de 200 MB.");
+                        output.write(buffer, 0, count);
+                    }
+                }
+                if (fileBytes == 0L) throw new IOException("O ZIP contém uma DLL vazia: " + leaf);
+                validateManagedAssembly(target);
+                staged.add(target);
+                foundDll = true;
+                zip.closeEntry();
+            }
+        } catch (java.util.zip.ZipException error) {
+            throw new IOException("O pacote ZIP está corrompido ou não é um ZIP válido.", error);
+        }
+        if (!foundDll) throw new IOException("O pacote ZIP não contém nenhuma DLL de plugin.");
     }
 
     private static void downloadMod(String id, File destination) throws Exception {
