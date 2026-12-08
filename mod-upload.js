@@ -11,6 +11,7 @@ document.addEventListener("submit", async (event) => {
   const kind = form.querySelector("#mod-kind").value;
   const platformChoice = form.querySelector("#mod-platforms")?.value || "android";
   const platforms = platformChoice === "both" ? ["android","windows"] : [platformChoice];
+  const required = form.querySelector("#mod-required")?.checked === true;
   const button = form.querySelector('button[type="submit"]');
   const note = form.querySelector("#upload-status");
   if (!file || !name || !detail || !platforms.length) { if(note) note.textContent = "Preencha os campos, escolha o arquivo e selecione ao menos uma plataforma."; return; }
@@ -25,7 +26,7 @@ document.addEventListener("submit", async (event) => {
       access:"private",
       handleUploadUrl:"/api/mod-upload",
       multipart:true,
-      clientPayload:JSON.stringify({name,detail,version,kind,fileName:file.name,platforms}),
+      clientPayload:JSON.stringify({name,detail,version,kind,fileName:file.name,platforms,required}),
       onUploadProgress:({percentage})=>{ if(note) note.textContent = "Enviando: " + Math.round(percentage) + "%"; }
     });
     if(note) note.textContent = "Arquivo enviado! Registrando no catálogo…";
@@ -33,7 +34,7 @@ document.addEventListener("submit", async (event) => {
       method:"POST",
       credentials:"same-origin",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({pathname:result.pathname,name,detail,version,kind,fileName:file.name,platforms})
+      body:JSON.stringify({pathname:result.pathname,name,detail,version,kind,fileName:file.name,platforms,required})
     });
     const registeredText = await registered.text();
     let registeredData;
