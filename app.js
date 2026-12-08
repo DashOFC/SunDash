@@ -585,17 +585,20 @@
     return `${publicSuggestionsList("Sugestões da comunidade", true, "community")}${publicSuggestionsList("Sugestões de mods", true, "mod")}`;
   }
   function publicSuggestionsList(heading, allowDelete = false, category = "community") {
-    const canReply = adminAuthenticated && (userRole === "admin" || userRole === "host");
+    const ownerTokens = JSON.parse(localStorage.getItem("sundash-suggestion-owner-tokens") || "{}");
+    const canReplyAsStaff = adminAuthenticated && (userRole === "admin" || userRole === "host");
     const suggestionsInCategory = state.suggestions.filter(item => (item.category || "community") === category);
     const items = suggestionsInCategory.length ? `<div class="list">${suggestionsInCategory.map(s => {
       const replies = Array.isArray(s.replies) ? s.replies : [];
+      const ownerToken = ownerTokens[s.id] || "";
+      const canReply = canReplyAsStaff || Boolean(ownerToken);
       return `<article class="list-item suggestion-card"><span class="tag">${category === "mod" ? "SUGESTÃO DE MOD" : "SUGESTÃO DA COMUNIDADE"}</span>${s.authorRole === "admin" ? `<span class="tag admin-suggestion-author">✦ ADMIN · ${escapeHtml(s.authorName || "Administrador")}</span>` : s.authorRole === "host" ? `<span class="tag admin-suggestion-author">✦ HOST</span>` : ""}<strong>${escapeHtml(s.name || "Visitante")}</strong><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small>
-        ${replies.length ? `<div class="suggestion-replies">${replies.map(reply => `<div class="suggestion-reply ${reply.role === "host" ? "host-reply" : "admin-reply"}"><strong>${reply.role === "host" ? "✦ HOST RESPONDEU" : `✦ ${escapeHtml(reply.author || "ADMINISTRADOR RESPONDEU")}`}</strong><p>${escapeHtml(reply.text)}</p><small>${reply.createdAt ? new Date(reply.createdAt).toLocaleString("pt-BR") : ""}</small>${canReply && (userRole === "host" || (userRole === "admin" && reply.role === "admin")) ? `<button class="button-secondary suggestion-delete-reply" type="button" data-delete-reply="${escapeHtml(s.id)}" data-reply-id="${escapeHtml(reply.id)}">Apagar resposta</button>` : ""}</div>`).join("")}</div>` : ""}
-        ${canReply ? `<button class="button-secondary suggestion-reply-open" type="button" data-reply-suggestion="${escapeHtml(s.id)}">↩ Responder</button><form class="suggestion-reply-form" data-reply-form="${escapeHtml(s.id)}" hidden><label>Resposta como ${userRole === "host" ? "HOST" : "ADMINISTRADOR " + (adminIdentity || "dash").toUpperCase()}</label><textarea name="message" maxlength="1200" minlength="2" required placeholder="Escreva uma resposta para esta ideia..."></textarea><div class="suggestion-reply-actions"><button class="button-primary" type="submit">Publicar resposta</button><button class="button-secondary" type="button" data-cancel-reply>Cancelar</button></div></form>` : ""}
+        ${replies.length ? `<div class="suggestion-replies">${replies.map(reply => `<div class="suggestion-reply ${reply.role === "host" ? "host-reply" : "admin-reply"}"><strong>${reply.role === "host" ? "✦ HOST RESPONDEU" : reply.role === "author" ? "✦ AUTOR RESPONDEU" : `✦ ${escapeHtml(reply.author || "ADMINISTRADOR RESPONDEU")}`}</strong><p>${escapeHtml(reply.text)}</p><small>${reply.createdAt ? new Date(reply.createdAt).toLocaleString("pt-BR") : ""}</small>${canReply && (userRole === "host" || (userRole === "admin" && reply.role === "admin")) ? `<button class="button-secondary suggestion-delete-reply" type="button" data-delete-reply="${escapeHtml(s.id)}" data-reply-id="${escapeHtml(reply.id)}">Apagar resposta</button>` : ""}</div>`).join("")}</div>` : ""}
+        ${canReply ? `<button class="button-secondary suggestion-reply-open" type="button" data-reply-suggestion="${escapeHtml(s.id)}" data-owner-reply="${ownerToken ? "1" : "0"}">↩ Responder</button><form class="suggestion-reply-form" data-reply-form="${escapeHtml(s.id)}" data-owner-token="${escapeHtml(ownerToken)}" hidden><label>Resposta como ${canReplyAsStaff ? (userRole === "host" ? "HOST" : "ADMINISTRADOR " + (adminIdentity || "dash").toUpperCase()) : "AUTOR DA SUGESTÃO"}</label><textarea name="message" maxlength="1200" minlength="2" required placeholder="Escreva uma resposta para esta ideia..."></textarea><div class="suggestion-reply-actions"><button class="button-primary" type="submit">Publicar resposta</button><button class="button-secondary" type="button" data-cancel-reply>Cancelar</button></div></form>` : ""}
         ${allowDelete ? `<button class="button-secondary suggestion-delete" type="button" data-delete-suggestion="${escapeHtml(s.id)}">Apagar mensagem</button>` : ""}
       </article>`;
     }).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>${category === "mod" ? "Nenhuma sugestão de mod ainda" : "Nenhuma sugestão ainda"}</h3><p>${category === "mod" ? "Quando alguém sugerir um mod, ele aparecerá aqui para todos." : "Quando alguém enviar uma ideia, ela aparecerá aqui para todos."}</p></div>`;
-    return `<div class="section-heading"><div><h2>${heading}</h2><p>Todos podem ver as ideias e as respostas oficiais. Somente Host e Administrador podem responder.</p></div><button class="button-secondary" data-refresh-suggestions="${category}" type="button">Atualizar</button></div>${items}`;
+    return `<div class="section-heading"><div><h2>${heading}</h2><p>Todos podem ver as ideias. O autor de cada sugestão, o Host e os Administradores podem responder; os demais apenas acompanham.</p></div><button class="button-secondary" data-refresh-suggestions="${category}" type="button">Atualizar</button></div>${items}`;
   }
   async function loadAdminSuggestions() {
     try {
@@ -757,19 +760,21 @@
     if (state.tab === "Sugestões" && !state.suggestionsLoaded) loadAdminSuggestions();
     if (userRole === "host" && state.tab === "Diagnósticos" && !state.diagnosticsLoaded) loadDiagnostics();
     content.querySelectorAll("[data-reply-suggestion]").forEach(button => button.addEventListener("click", () => {
-      if (!adminAuthenticated || !["admin","host"].includes(userRole)) { notify("Somente Host e Administrador podem responder."); return; }
+      if (!button.dataset.ownerReply && (!adminAuthenticated || !["admin","host"].includes(userRole))) { notify("Somente o autor desta sugestão, o Host ou um Administrador podem responder."); return; }
       const form = content.querySelector('[data-reply-form="' + button.dataset.replySuggestion + '"]');
       if (form) { form.hidden = !form.hidden; if (!form.hidden) form.querySelector("textarea").focus(); }
     }));
     content.querySelectorAll("[data-cancel-reply]").forEach(button => button.addEventListener("click", () => { const form=button.closest("form"); if(form) form.hidden=true; }));
     content.querySelectorAll("[data-reply-form]").forEach(form => form.addEventListener("submit", async event => {
       event.preventDefault();
-      if (!adminAuthenticated || !["admin","host"].includes(userRole)) { notify("Acesso negado."); return; }
+      const ownerToken = form.dataset.ownerToken || "";
+      const isStaff = adminAuthenticated && ["admin","host"].includes(userRole);
+      if (!isStaff && !ownerToken) { notify("Somente o autor desta sugestão, o Host ou um Administrador podem responder."); return; }
       const textarea=form.querySelector("textarea"), submit=form.querySelector('button[type="submit"]'), message=textarea.value.trim();
       if(message.length<2 || message.length>1200){notify("A resposta deve ter entre 2 e 1.200 caracteres.");return;}
       submit.disabled=true; submit.textContent="Publicando…";
       try {
-        const response=await fetch("/api/suggestions",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reply",id:form.dataset.replyForm,message})});
+        const response=await fetch("/api/suggestions",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reply",id:form.dataset.replyForm,message,ownerToken})});
         const data=await response.json(); if(!response.ok) throw new Error(data.error || "Não foi possível responder.");
         state.suggestions=state.suggestions.map(item=>item.id===data.suggestion.id?data.suggestion:item);
         render(); notify("Resposta publicada para toda a comunidade.");
@@ -833,8 +838,12 @@
       if(status)status.textContent="Enviando sua sugestão…";
       submit.disabled=true; submit.textContent="Enviando...";
       try {
-        const response=await fetch("/api/suggestions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:author,text:value,category})});
+        const ownerToken = (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)));
+        const response=await fetch("/api/suggestions",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:author,text:value,category,ownerToken})});
         const data=await response.json(); if(!response.ok) throw new Error(data.error || "Falha no envio");
+        const ownerTokens = JSON.parse(localStorage.getItem("sundash-suggestion-owner-tokens") || "{}");
+        ownerTokens[data.suggestion.id] = ownerToken;
+        localStorage.setItem("sundash-suggestion-owner-tokens", JSON.stringify(ownerTokens));
         state.suggestions.unshift(data.suggestion); state.suggestionsLoaded=true; render();
         notify(category==="mod" ? "Sugestão de mod publicada para toda a comunidade!" : "Sugestão publicada para toda a comunidade!");
       } catch(error) { submit.disabled=false; submit.textContent="Enviar sugestão"; notify(error.message || "Não foi possível enviar a sugestão."); }
