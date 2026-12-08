@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://sundash.vercel.app/";
     private static final String HOME_HOST = "sundash.vercel.app";
     private static final String ACCOUNT_HOST = "accounts.innersloth.com";
+    // Permite que inputs type=file do launcher abram o seletor nativo do Android.
     private static final int FILE_CHOOSER_REQUEST_CODE = 7201;
     private ValueCallback<Uri[]> pendingFileChooser;
     private WebView web;
