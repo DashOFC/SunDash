@@ -3,13 +3,17 @@ package com.dash.sundash;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.os.Bundle;
+import android.os.Build;
+import android.provider.Settings;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.content.Intent;
 import android.net.Uri;
+import androidx.core.content.FileProvider;
 import android.webkit.JavascriptInterface;
 import android.webkit.CookieManager;
 import java.net.HttpURLConnection;
@@ -37,6 +41,8 @@ public class MainActivity extends Activity {
     private boolean updateRequired = false;
     private String requiredVersion = "";
     private String requiredApkUrl = "";
+    private File pendingUpdateApk;
+    private boolean waitingForInstallPermission = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -171,19 +177,127 @@ public class MainActivity extends Activity {
             .setTitle("Atualização obrigatória")
             .setMessage("O SunDash " + latestVersion + " é necessário para continuar.\\n\\nInstale a atualização para voltar a usar o launcher. Você não precisa desinstalar a versão atual.")
             .setCancelable(false)
-            .setPositiveButton("Baixar e instalar", (d, which) -> {
-                try {
-                    Intent download = new Intent(Intent.ACTION_VIEW, Uri.parse(requiredApkUrl));
-                    startActivity(download);
-                } catch (Exception ignored) {
-                    android.widget.Toast.makeText(this, "Não foi possível abrir o download. Tente novamente.", android.widget.Toast.LENGTH_LONG).show();
-                    web.postDelayed(() -> showSunDashUpdateDialog(requiredVersion, requiredApkUrl), 500);
-                }
-            })
+            .setPositiveButton("Baixar e instalar", (d, which) -> downloadAndInstallUpdate(requiredVersion, requiredApkUrl))
             .setNegativeButton("Fechar aplicativo", (d, which) -> finish())
             .create();
         dialog.setCanceledOnTouchOutside(false);
         dialog.show();
+    }
+
+    private void downloadAndInstallUpdate(String targetVersion, String apkUrl) {
+        if (isFinishing() || isDestroyed()) return;
+        Uri source = Uri.parse(apkUrl == null ? "" : apkUrl);
+        if (!"https".equalsIgnoreCase(source.getScheme()) || !"github.com".equalsIgnoreCase(source.getHost())) {
+            android.widget.Toast.makeText(this, "O endereço da atualização não é confiável.", android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        ProgressDialog progress = new ProgressDialog(this);
+        progress.setTitle("Atualizando SunDash");
+        progress.setMessage("Baixando a nova versão...");
+        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.show();
+
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            File apk = null;
+            try {
+                File updateDir = new File(getExternalFilesDir(null), "updates");
+                if (!updateDir.exists() && !updateDir.mkdirs()) throw new Exception("Não foi possível criar a pasta de atualização.");
+                File temporary = new File(updateDir, "sundash-update.apk.part");
+                apk = new File(updateDir, "sundash-update.apk");
+                URL url = new URL(apkUrl);
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setInstanceFollowRedirects(true);
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(30000);
+                connection.setUseCaches(false);
+                connection.setRequestProperty("Accept", "application/vnd.android.package-archive");
+                connection.connect();
+                if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                    throw new Exception("O servidor não entregou o APK (HTTP " + connection.getResponseCode() + ").");
+                }
+                int total = connection.getContentLength();
+                runOnUiThread(() -> {
+                    progress.setIndeterminate(total < 1);
+                    if (total > 0) progress.setMax(100);
+                });
+                long received = 0;
+                try (InputStream input = connection.getInputStream();
+                     java.io.FileOutputStream output = new java.io.FileOutputStream(temporary)) {
+                    byte[] buffer = new byte[16384];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        output.write(buffer, 0, count);
+                        received += count;
+                        if (total > 0) {
+                            final int percent = (int) Math.min(100, (received * 100L) / total);
+                            runOnUiThread(() -> progress.setProgress(percent));
+                        }
+                    }
+                    output.flush();
+                }
+                if (received < 100000) throw new Exception("O arquivo baixado parece incompleto.");
+                if (apk.exists() && !apk.delete()) throw new Exception("Não foi possível substituir o APK temporário.");
+                if (!temporary.renameTo(apk)) throw new Exception("Não foi possível finalizar o download.");
+
+                android.content.pm.PackageInfo archive = getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+                if (archive == null || !getPackageName().equals(archive.packageName)) {
+                    throw new Exception("O arquivo baixado não é um instalador válido do SunDash.");
+                }
+                android.content.pm.PackageInfo installed = getPackageManager().getPackageInfo(getPackageName(), 0);
+                long newCode = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
+                long oldCode = Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode;
+                if (newCode <= oldCode) throw new Exception("A versão baixada não é mais recente que a instalada.");
+                runOnUiThread(() -> {
+                    progress.dismiss();
+                    pendingUpdateApk = apk;
+                    launchSunDashPackageInstaller();
+                });
+            } catch (Exception error) {
+                if (apk != null && apk.exists()) apk.delete();
+                runOnUiThread(() -> {
+                    progress.dismiss();
+                    new AlertDialog.Builder(this)
+                        .setTitle("Não foi possível atualizar")
+                        .setMessage(error.getMessage() == null ? "O download falhou. Tente novamente." : error.getMessage())
+                        .setPositiveButton("Tentar novamente", (dialog, which) -> downloadAndInstallUpdate(targetVersion, apkUrl))
+                        .setNegativeButton("Fechar", null)
+                        .show();
+                });
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }).start();
+    }
+
+    private void launchSunDashPackageInstaller() {
+        if (pendingUpdateApk == null || !pendingUpdateApk.isFile()) return;
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            waitingForInstallPermission = true;
+            new AlertDialog.Builder(this)
+                .setTitle("Permitir instalação")
+                .setMessage("O Android precisa permitir que o SunDash instale a atualização que acabou de baixar. Ative “Permitir desta fonte” e volte ao launcher.")
+                .setPositiveButton("Abrir configuração", (dialog, which) -> {
+                    Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                    startActivity(settings);
+                })
+                .setNegativeButton("Agora não", (dialog, which) -> waitingForInstallPermission = false)
+                .show();
+            return;
+        }
+        try {
+            Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", pendingUpdateApk);
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(install);
+        } catch (Exception error) {
+            android.widget.Toast.makeText(this, "O Android não conseguiu abrir o instalador: " + error.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     private boolean isInstalledVersionAtLeast(String targetVersion) {
@@ -198,6 +312,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (waitingForInstallPermission) {
+            waitingForInstallPermission = false;
+            if (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) {
+                launchSunDashPackageInstaller();
+            }
+        }
         // Android may keep this Activity alive while the package installer replaces the APK.
         // Re-read the installed package version before showing the mandatory dialog again.
         if (updateRequired && isInstalledVersionAtLeast(requiredVersion)) {
