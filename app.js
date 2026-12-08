@@ -1030,6 +1030,31 @@
     }
   });
   document.querySelectorAll("[data-area]").forEach(btn => btn.addEventListener("click", () => { if(btn.dataset.area!=="guest" && !adminAuthenticated) return; if(adminAuthenticated && userRole==="admin" && btn.dataset.area==="guest"){notify("O Administrador precisa encerrar a sessão para sair do painel.");return;} state.area=btn.dataset.area; state.tab=state.area==="guest"?"Início":"Visão geral"; document.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("active",b===btn)); render(); }));
+  function showAdminWelcomeNotice(adminName) {
+    return new Promise(resolve => {
+      const overlay = document.createElement("div");
+      overlay.className = "admin-login-overlay";
+      overlay.innerHTML = `<section class="admin-login-card" role="dialog" aria-modal="true" aria-labelledby="admin-welcome-title">
+        <div class="admin-login-emblem">☀</div>
+        <p class="admin-login-kicker">SUNDASH · AVISO AO ADMINISTRADOR</p>
+        <h2 id="admin-welcome-title">Bem-vindo, ${adminName}!</h2>
+        <p class="admin-login-description">Você entrou com permissões de administrador.</p>
+        <div class="admin-welcome-capabilities">
+          <p><strong>O que você pode fazer:</strong></p>
+          <p>✓ Gerenciar os mods publicados</p>
+          <p>✓ Visualizar e responder sugestões</p>
+          <p>✓ Analisar solicitações da comunidade</p>
+          <p>✓ Consultar diagnósticos do sistema</p>
+          <div class="admin-welcome-warning"><strong>Importante: administradores não podem jogar.</strong><br>Para jogar Among Us, clique na opção <strong>Convidado</strong> e entre como convidado.</div>
+        </div>
+        <button class="button-primary admin-welcome-accept" type="button">Entendido</button>
+      </section>`;
+      document.body.appendChild(overlay);
+      const close=()=>{overlay.classList.add("closing");setTimeout(()=>overlay.remove(),150);resolve();};
+      overlay.querySelector(".admin-welcome-accept").addEventListener("click",close);
+      overlay.addEventListener("click",event=>{if(event.target===overlay)close();});
+    });
+  }
   function showAdminIdentity() {
     return new Promise(resolve => {
       const overlay = document.createElement("div");
@@ -1113,7 +1138,8 @@
       state.diagnosticsLoaded = false;
       render();
       loadAdminSuggestions();
-      notify(userRole === "host" ? "Cargo alterado para Host." : "Bem-vindo, " + (adminIdentity === "dash" ? "Admin Dash" : adminIdentity === "minelucas" ? "MineLucas" : "VolkmannGG") + ".");
+      notify(userRole === "host" ? "Cargo alterado para Host." : "Bem-vindo, " + (adminIdentity === "minelucas" ? "MineLucas" : "VolkmannGG") + ".");
+      if (role === "admin" && !hostSwitchToAdmin && userRole === "admin") await showAdminWelcomeNotice(adminIdentity === "minelucas" ? "MineLucas" : "VolkmannGG");
     } catch (_) {
       notify(role === "host" ? "Senha do Host incorreta." : "Acesso negado. Verifique a senha.");
     }
