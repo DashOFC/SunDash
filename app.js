@@ -287,6 +287,30 @@
     toast.textContent = message; toast.classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
   }
+  function confirmGuestLaunch() {
+    return new Promise(resolve => {
+      const overlay = document.createElement("div");
+      overlay.className = "sundash-confirm-overlay";
+      overlay.innerHTML = `<section class="sundash-confirm-card" role="dialog" aria-modal="true" aria-labelledby="guest-launch-title">
+        <div class="sundash-confirm-icon">!</div>
+        <p class="sundash-confirm-kicker">SUNDASH · CONTA NÃO CONECTADA</p>
+        <h2 id="guest-launch-title">Jogar como convidado?</h2>
+        <p class="sundash-confirm-message">Você está como convidado, ao entrar no Among Us sua conta não será logada, deseja iniciar o jogo mesmo?</p>
+        <div class="sundash-confirm-actions">
+          <button type="button" class="button-secondary guest-launch-no">Não</button>
+          <button type="button" class="button-primary guest-launch-yes">Sim</button>
+        </div>
+      </section>`;
+      document.body.appendChild(overlay);
+      let settled = false;
+      const finish = value => { if (settled) return; settled = true; overlay.classList.add("closing"); setTimeout(() => overlay.remove(), 140); resolve(value); };
+      overlay.querySelector(".guest-launch-no").addEventListener("click", () => finish(false));
+      overlay.querySelector(".guest-launch-yes").addEventListener("click", () => finish(true));
+      overlay.addEventListener("click", event => { if (event.target === overlay) finish(false); });
+      overlay.addEventListener("keydown", event => { if (event.key === "Escape") finish(false); });
+      overlay.querySelector(".guest-launch-no").focus();
+    });
+  }
   function confirmSunDash(message, titleText = "Confirmar ação") {
     return new Promise(resolve => {
       const overlay = document.createElement("div");
@@ -859,6 +883,8 @@
     const launch=event.target.closest("#launch-among-us");
     if(launch){
       if (await mustBlockLaunchForUpdate() || state.updateRequired) { showUpdateRequired(); notify("Atualize o SunDash ou o Among Us antes de jogar."); return; }
+      const hasAccountLink = localStorage.getItem("sundash-account-link-ack-v2") === "1" && !!localStorage.getItem("sundash-account-link-store");
+      if (!hasAccountLink && !(await confirmGuestLaunch())) return;
       const status=document.querySelector("#launch-status");
       launch.disabled=true;launch.textContent="Abrindo Among Us…";
       try{
