@@ -366,3 +366,26 @@ html.desktop-app::-webkit-scrollbar,html.desktop-app body::-webkit-scrollbar,htm
 .mod-drop-zone:focus-visible{outline:2px solid #65dced;outline-offset:3px}
 :root[data-theme="light"] .mod-drop-zone{border-color:#56a9c6;background:linear-gradient(145deg,#edfaff,#f5f9ff);color:#17243a}
 :root[data-theme="light"] .mod-drop-zone span,:root[data-theme="light"] .mod-drop-zone small{color:#53677f}
+
+
+/* Créditos permanentes do launcher SunDash — não são mods instaláveis. */
+.sundash-creator-credits{position:relative;overflow:hidden;border-color:rgba(82,205,231,.28);background:linear-gradient(135deg,#10243a 0%,#0d192b 62%,#10283b 100%)}
+.creator-credits-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px}
+.creator-credits-head h3{margin:0 0 7px;font:700 18px 'Space Grotesk',sans-serif;color:#eef8ff}
+.creator-credits-head p:not(.eyebrow){max-width:620px;color:#a7bad0;font-size:12px;line-height:1.6;margin:0}
+.creator-credit-mark{display:grid;place-items:center;flex:0 0 58px;width:58px;height:58px;border:1px solid rgba(94,222,240,.55);border-radius:18px;background:linear-gradient(145deg,#17445b,#10283e);color:#70e5f2;font:800 19px 'Space Grotesk',sans-serif;letter-spacing:-1px;box-shadow:0 8px 28px #31c5df20}
+.creator-credit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.creator-credit-card{display:flex;align-items:center;gap:11px;min-width:0;padding:14px 12px;border:1px solid #29445e;border-radius:14px;background:rgba(7,19,34,.55)}
+.creator-credit-card.creator-credit-main{border-color:rgba(91,218,239,.48);background:linear-gradient(125deg,rgba(35,113,137,.25),rgba(7,19,34,.65))}
+.creator-credit-symbol{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;background:rgba(84,219,238,.12);color:#69e1f1;font-size:20px}
+.creator-credit-card small,.creator-credit-card strong{display:block}
+.creator-credit-card small{margin-bottom:4px;color:#83a5bd;font-size:8px;font-weight:900;letter-spacing:1.2px}
+.creator-credit-card strong{color:#f0f7ff;font:700 13px 'Space Grotesk',sans-serif;overflow-wrap:anywhere}
+.creator-credit-card p{margin:4px 0 0;color:#9aafc5;font-size:10px;line-height:1.4}
+.creator-credit-note{margin:13px 0 0!important;color:#7f9ab3!important;font-size:10px!important;line-height:1.5}
+:root[data-theme="light"] .sundash-creator-credits{border-color:#c6dce8;background:linear-gradient(135deg,#f8fdff,#eaf5fa)}
+:root[data-theme="light"] .creator-credits-head h3,:root[data-theme="light"] .creator-credit-card strong{color:#172b40}
+:root[data-theme="light"] .creator-credits-head p:not(.eyebrow),:root[data-theme="light"] .creator-credit-card p,:root[data-theme="light"] .creator-credit-note{color:#5b7188!important}
+:root[data-theme="light"] .creator-credit-card{border-color:#cbdde8;background:#fff}
+:root[data-theme="light"] .creator-credit-card.creator-credit-main{background:linear-gradient(125deg,#e2f7fb,#fff)}
+@media(max-width:650px){.creator-credit-grid{grid-template-columns:1fr}.creator-credits-head{align-items:flex-start}.creator-credit-mark{flex-basis:48px;width:48px;height:48px;border-radius:15px}}
