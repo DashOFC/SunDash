@@ -1,4 +1,110 @@
 import { upload } from "https://esm.sh/@vercel/blob@2.3.0/client";
+
+async function readDroppedEntry(entry) {
+  if (entry.isFile) {
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    return [{ file, path: entry.name }];
+  }
+  if (!entry.isDirectory) return [];
+  const reader = entry.createReader();
+  const children = [];
+  while (true) {
+    const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+    if (!batch.length) break;
+    children.push(...batch);
+  }
+  const nested = await Promise.all(children.map(readDroppedEntry));
+  return nested.flat().map(item => ({ ...item, path: item.path }));
+}
+
+async function collectDroppedItems(dataTransfer) {
+  const items = Array.from(dataTransfer.items || []);
+  const collected = [];
+  let folderName = "";
+  for (const item of items) {
+    const entry = typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null;
+    if (entry) {
+      if (entry.isDirectory && !folderName) folderName = entry.name;
+      collected.push(...await readDroppedEntry(entry));
+    } else {
+      const file = item.getAsFile && item.getAsFile();
+      if (file) collected.push({ file, path: file.name });
+    }
+  }
+  if (!collected.length) {
+    for (const file of Array.from(dataTransfer.files || [])) collected.push({ file, path: file.name });
+  }
+  return { files: collected, folderName };
+}
+
+function assignSelectedFile(input, file) {
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+const dropZone = document.getElementById("mod-drop-zone");
+if (dropZone) {
+  const input = document.getElementById("mod-file");
+  const note = document.getElementById("upload-status");
+  const setDropState = (active) => dropZone.classList.toggle("drag-active", active);
+  dropZone.addEventListener("click", () => input && input.click());
+  dropZone.addEventListener("keydown", event => {
+    if ((event.key === "Enter" || event.key === " ") && input) {
+      event.preventDefault();
+      input.click();
+    }
+  });
+  ["dragenter", "dragover"].forEach(type => dropZone.addEventListener(type, event => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDropState(true);
+  }));
+  ["dragleave", "dragend"].forEach(type => dropZone.addEventListener(type, event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!dropZone.contains(event.relatedTarget)) setDropState(false);
+  }));
+  dropZone.addEventListener("drop", async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDropState(false);
+    if (!input) return;
+    try {
+      if (note) note.textContent = "Lendo a pasta e preparando o pacote…";
+      const dropped = await collectDroppedItems(event.dataTransfer);
+      if (!dropped.files.length) throw new Error("Não encontrei arquivos dentro do item arrastado.");
+      let selected;
+      const isSingleFile = dropped.files.length === 1 && !dropped.folderName;
+      if (isSingleFile && /\.(dll|zip)$/i.test(dropped.files[0].file.name)) {
+        selected = dropped.files[0].file;
+      } else {
+        const { default: JSZip } = await import("https://esm.sh/jszip@3.10.1");
+        const zip = new JSZip();
+        let totalBytes = 0;
+        for (const item of dropped.files) {
+          totalBytes += item.file.size;
+          if (totalBytes > 500 * 1024 * 1024) throw new Error("A pasta ultrapassa 500 MB descompactada.");
+          zip.file(item.path.replace(/^[/\\]+/, ""), item.file);
+        }
+        if (!dropped.files.some(item => /\.dll$/i.test(item.path))) {
+          throw new Error("A pasta não contém nenhuma DLL. Arraste a pasta completa do plugin do EHR.");
+        }
+        if (note) note.textContent = "Compactando " + dropped.files.length + " arquivo(s) em ZIP…";
+        const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 3 } });
+        const baseName = (dropped.folderName || "SunDash-Mod").replace(/[^a-zA-Z0-9._-]/g, "_");
+        selected = new File([blob], baseName + ".zip", { type: "application/zip" });
+      }
+      if (selected.size > 100 * 1024 * 1024) throw new Error("O pacote ficou maior que o limite de 100 MB. Reduza os arquivos e tente novamente.");
+      assignSelectedFile(input, selected);
+      if (note) note.textContent = "Pacote pronto: " + selected.name + " (" + Math.ceil(selected.size / 1024 / 1024) + " MB). Preencha os dados e publique.";
+    } catch (error) {
+      if (note) note.textContent = error && error.message ? error.message : "Não foi possível preparar a pasta arrastada.";
+    }
+  });
+}
+
 document.addEventListener("submit", async (event) => {
   const form = event.target;
   if (!form || form.id !== "mod-form") return;
