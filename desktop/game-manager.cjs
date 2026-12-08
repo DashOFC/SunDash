@@ -131,6 +131,19 @@ function detectXboxAndStore() {
   return results;
 }
 function isWritable(dir) { try { fs.accessSync(dir, fs.constants.W_OK); return true; } catch (_) { return false; } }
+function chooseGameInstallation(installed, preferredSource) {
+  const entries = Array.isArray(installed) ? installed : [];
+  const preferredEntries = preferredSource ? entries.filter(item => item.source === preferredSource) : [];
+  const candidates = preferredEntries.length ? preferredEntries : entries;
+  // Microsoft Store can expose both a protected AppX package and a writable
+  // XboxGames copy. Prefer the writable game directory so BepInEx/plugins are
+  // installed into the copy that the launcher will actually start.
+  return [...candidates].sort((a, b) =>
+    Number(Boolean(b.canInstallMods)) - Number(Boolean(a.canInstallMods)) ||
+    Number(Boolean(b.exe)) - Number(Boolean(a.exe)) ||
+    Number(Boolean(b.appId)) - Number(Boolean(a.appId))
+  )[0] || null;
+}
 function readPeVersion(exe) {
   if (!exe) return "";
   return runPowerShell("try { [System.Diagnostics.FileVersionInfo]::GetVersionInfo($env:SUNDASH_GAME_EXE).ProductVersion } catch { '' }", { SUNDASH_GAME_EXE: exe }).split(/\r?\n/)[0].trim();
@@ -197,7 +210,7 @@ class GameManager {
       item.loader = item.exe ? this.getLoaderStatusFor(item) : { ready: false, components: [] };
     }
     const prefs = await this.getPreferences();
-    const preferred = unique.find(item => item.source === prefs.preferredSource) || unique[0] || null;
+    const preferred = chooseGameInstallation(unique, prefs.preferredSource) || null;
     return { installed: unique, selected: preferred ? preferred.source : null, selectedLabel: preferred ? preferred.label : "Não encontrado", gameFound: Boolean(preferred), version: preferred ? preferred.version : "", canInstallMods: Boolean(preferred && preferred.canInstallMods), message: preferred ? (preferred.canInstallMods ? "Among Us detectado e a pasta permite instalação do loader." : "Among Us detectado, mas a pasta protegida/sem permissão não permite instalar mods automaticamente.") : "Among Us não foi encontrado nas bibliotecas Steam, Epic Games ou Xbox/Microsoft Store." };
   }
   getLoaderStatusFor(game) {
@@ -212,7 +225,7 @@ class GameManager {
     return { ready: components.slice(0, 4).every(item => item.ok), components, root };
   }
   async getLoaderStatus() {
-    const info = await this.detectInstallations(), game = info.installed.find(item => item.source === info.selected) || info.installed[0];
+    const info = await this.detectInstallations(), game = chooseGameInstallation(info.installed, info.selected);
     if (!game) return { ready: false, components: [{ name: "Among Us detectado", ok: false }], message: info.message, game: info };
     return { ...this.getLoaderStatusFor(game), game: { source: game.source, label: game.label, root: game.root, canInstallMods: game.canInstallMods } };
   }
@@ -279,7 +292,7 @@ class GameManager {
   }
   async installBepInEx() {
     const info = await this.detectInstallations(), prefs = await this.getPreferences();
-    const game = info.installed.find(item => item.source === (prefs.preferredSource || info.selected)) || info.installed[0];
+    const game = chooseGameInstallation(info.installed, prefs.preferredSource || info.selected);
     if (!game || !game.exe) throw new Error("Instale o Among Us para PC antes de instalar o BepInEx.");
     if (!game.canInstallMods) throw new Error("A instalação detectada está em uma pasta protegida ou sem permissão de escrita. Para mods, use uma instalação Steam/Epic ou XboxGames em pasta gravável.");
     const current = this.getLoaderStatusFor(game);
@@ -413,7 +426,7 @@ class GameManager {
     const info = await this.detectInstallations();
     if (cancelled()) return cancelled();
     const prefs = await this.getPreferences();
-    const game = info.installed.find(item => item.source === (prefs.preferredSource || info.selected)) || info.installed[0];
+    const game = chooseGameInstallation(info.installed, prefs.preferredSource || info.selected);
     if (!game) return { status: "not-installed", message: info.message };
     const selected = safeJson(payload || "[]", []);
     if (!Array.isArray(selected) || selected.length > 100) return { status: "invalid-mod-selection", message: "A seleção de mods é inválida." };
