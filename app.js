@@ -456,22 +456,22 @@
   function hostOverview() {
     const isHostPanel = userRole === "host";
     const identityName = adminIdentity === "minelucas" ? "MineLucas" : "VolkmannGG";
-    const greeting = isHostPanel ? "Olá, Host" : \`Olá, Admin \${identityName}\`;
+    const greeting = isHostPanel ? "Olá, Host" : `Olá, Admin ${identityName}`;
     const eyebrow = isHostPanel ? "PAINEL DO HOST" : "PAINEL DO ADMINISTRADOR";
-    return \`<section class="hero"><p class="eyebrow">\${eyebrow}</p><h2>\${greeting} <span class="cyan">☀</span></h2><p>Gerencie as publicações e acompanhe as ideias enviadas pela comunidade SunDash.</p><div class="hero-actions"><button class="button-primary" data-go="Publicar mod">＋ Publicar um mod</button><button class="button-secondary" data-go="Gerenciar mods">Gerenciar mods</button><button class="button-secondary" data-go="Sugestões">Ver sugestões</button></div></section><div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>\${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>\${state.suggestions.length}</strong><span>Sugestões recebidas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">↗</span><strong>0</strong><span>Solicitações pendentes</span></article></div><section class="panel"><h3>Área de gerenciamento</h3><p>\${isHostPanel ? "Use o menu para publicar, remover mods ou revisar as sugestões da comunidade." : "Use o menu para gerenciar mods e revisar as sugestões da comunidade."}</p></section>\`;
+    return `<section class="hero"><p class="eyebrow">${eyebrow}</p><h2>${greeting} <span class="cyan">☀</span></h2><p>Gerencie as publicações e acompanhe as ideias enviadas pela comunidade SunDash.</p><div class="hero-actions"><button class="button-primary" data-go="Publicar mod">＋ Publicar um mod</button><button class="button-secondary" data-go="Gerenciar mods">Gerenciar mods</button><button class="button-secondary" data-go="Sugestões">Ver sugestões</button></div></section><div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões recebidas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">↗</span><strong>0</strong><span>Solicitações pendentes</span></article></div><section class="panel"><h3>Área de gerenciamento</h3><p>${isHostPanel ? "Use o menu para publicar, remover mods ou revisar as sugestões da comunidade." : "Use o menu para gerenciar mods e revisar as sugestões da comunidade."}</p></section>`;
   }
   function showPublishPermissionDialog() {
     if (document.getElementById("publish-permission-overlay")) return;
     const overlay = document.createElement("div");
     overlay.id = "publish-permission-overlay";
     overlay.className = "publish-permission-overlay";
-    overlay.innerHTML = \`<section class="publish-permission-card" role="dialog" aria-modal="true" aria-labelledby="publish-permission-title">
+    overlay.innerHTML = `<section class="publish-permission-card" role="dialog" aria-modal="true" aria-labelledby="publish-permission-title">
       <div class="publish-permission-icon">!</div>
       <p class="publish-permission-kicker">SUNDASH · PERMISSÃO</p>
       <h2 id="publish-permission-title">Ação não permitida</h2>
       <p class="publish-permission-message">Você não tem permissão para adicionar mods. Se tiver alguma sugestão de mod, por favor, fale na área de Sugestões.</p>
       <button type="button" class="publish-permission-accept">Entendido</button>
-    </section>\`;
+    </section>`;
     document.body.appendChild(overlay);
     const close = () => {
       overlay.classList.add("closing");
