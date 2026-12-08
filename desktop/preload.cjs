@@ -7,6 +7,7 @@ try {
 contextBridge.exposeInMainWorld("SunDashDesktop", {
   checkForUpdates: () => ipcRenderer.invoke("sundash:check-for-updates"),
   getGameInstallInfo: () => ipcRenderer.invoke("sundash:get-game-install-info"),
+  getPreferredGame: () => ipcRenderer.invoke("sundash:get-preferred-game"),
   setPreferredGame: (source) => ipcRenderer.invoke("sundash:set-preferred-game", source),
   getLoaderStatus: () => ipcRenderer.invoke("sundash:get-loader-status"),
   getBepInExDownloadStatus: () => ipcRenderer.invoke("sundash:get-bepinex-download-status"),
