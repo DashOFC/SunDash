@@ -12,6 +12,9 @@ const MOD_DOWNLOAD = "https://sundash.vercel.app/api/mod-download?id=";
 const BEPINEX_PACKAGE_URL = "https://builds.bepinex.dev/projects/bepinex_be/793/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793+dbc82f0.zip";
 const MAX_MOD_BYTES = 100 * 1024 * 1024;
 const MAX_LOADER_BYTES = 350 * 1024 * 1024;
+const BUILTIN_CREDIT_PLUGINS = [
+  { fileName: "SunDashFixedCredits.dll", url: "https://github.com/DashOFC/SunDash/releases/download/sundash-pc-credits/SunDashFixedCredits.dll" }
+];
 
 function safeJson(text, fallback) { try { return JSON.parse(text); } catch (_) { return fallback; } }
 function exists(file) { try { return fs.statSync(file).isFile(); } catch (_) { return false; } }
@@ -345,30 +348,68 @@ class GameManager {
       return { count: normalized.length, pluginDirectory: pluginRoot, message: normalized.length ? normalized.length + " plugin(s) Windows instalados em BepInEx/plugins." : "Os plugins gerenciados pelo SunDash foram removidos." };
     } finally { await fsp.rm(stage, { recursive: true, force: true }).catch(() => {}); }
   }
+  async installBuiltinCreditPlugins(game) {
+    const pluginRoot = path.join(game.root, "BepInEx", "plugins");
+    const stateFile = path.join(this.app.getPath("userData"), "sundash-builtin-credits.json");
+    const previous = safeJson(await fsp.readFile(stateFile, "utf8").catch(() => "[]"), []);
+    const managed = new Set(Array.isArray(previous) ? previous : []);
+    const stage = path.join(this.app.getPath("userData"), "builtin-credit-stage-" + Date.now());
+    await fsp.mkdir(stage, { recursive: true });
+    try {
+      for (const plugin of BUILTIN_CREDIT_PLUGINS) {
+        const response = await fetch(plugin.url, { signal: AbortSignal.timeout(90000), redirect: "follow" });
+        if (!response.ok) throw new Error("Não foi possível baixar os créditos fixos do SunDash (HTTP " + response.status + ").");
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (!bytes.length || bytes.length > 30 * 1024 * 1024) throw new Error("O plugin fixo do SunDash está vazio ou excede o limite permitido.");
+        getManagedAssemblyInfo(bytes);
+        await fsp.writeFile(path.join(stage, plugin.fileName), bytes, { flag: "wx" });
+        const target = path.join(pluginRoot, plugin.fileName);
+        if (fs.existsSync(target) && !managed.has(plugin.fileName)) throw new Error("Já existe um arquivo " + plugin.fileName + " que não foi instalado pelo SunDash. Não sobrescrevi esse arquivo.");
+      }
+      await fsp.mkdir(pluginRoot, { recursive: true });
+      for (const plugin of BUILTIN_CREDIT_PLUGINS) {
+        const target = path.join(pluginRoot, plugin.fileName);
+        const tempTarget = target + ".sundash-new";
+        await fsp.rm(tempTarget, { force: true });
+        await fsp.copyFile(path.join(stage, plugin.fileName), tempTarget);
+        await fsp.rm(target, { force: true });
+        await fsp.rename(tempTarget, target);
+      }
+      await fsp.writeFile(stateFile, JSON.stringify(BUILTIN_CREDIT_PLUGINS.map(item => item.fileName), null, 2));
+      return { count: BUILTIN_CREDIT_PLUGINS.length, message: "Créditos fixos do SunDash instalados em BepInEx/plugins." };
+    } finally { await fsp.rm(stage, { recursive: true, force: true }).catch(() => {}); }
+  }
+
   async openAmongUs(payload) {
     this.launchCancellationRequested = false;
-    const cancelled = () => this.launchCancellationRequested
-      ? { status: "cancelled", message: "Inicialização interrompida. O Among Us não foi aberto." }
-      : null;
+    const cancelled = () => this.launchCancellationRequested ? { status: "cancelled", message: "Inicialização interrompida. O Among Us não foi aberto." } : null;
     const info = await this.detectInstallations();
     if (cancelled()) return cancelled();
     const prefs = await this.getPreferences();
     const game = info.installed.find(item => item.source === (prefs.preferredSource || info.selected)) || info.installed[0];
     if (!game) return { status: "not-installed", message: info.message };
     const selected = safeJson(payload || "[]", []);
-    if (Array.isArray(selected) && selected.length) {
-      if (!game.canInstallMods) return { status: "protected", message: "Esta cópia do Among Us está em uma pasta protegida. O SunDash detectou o jogo, mas não pode instalar BepInEx ou plugins sem acesso de escrita." };
+    if (!Array.isArray(selected) || selected.length > 100) return { status: "invalid-mod-selection", message: "A seleção de mods é inválida." };
+    if (game.canInstallMods) {
       if (!this.getLoaderStatusFor(game).ready) {
         try { await this.installBepInEx(); }
         catch (error) { return { status: "loader-install-failed", source: game.source, message: error.message || "Não foi possível instalar o BepInEx nesta instalação." }; }
       }
       if (cancelled()) return cancelled();
-      const modResult = await this.installSelectedMods(game, JSON.stringify(selected));
+      let credits;
+      try { credits = await this.installBuiltinCreditPlugins(game); }
+      catch (error) { return { status: "builtin-credits-install-failed", source: game.source, message: "Não foi possível preparar os créditos fixos do SunDash. " + (error.message || "Tente novamente.") }; }
       if (cancelled()) return cancelled();
-      return this.launchDetectedGame(game, modResult.message, true);
+      let launchMessage = credits.message;
+      if (selected.length) {
+        const modResult = await this.installSelectedMods(game, JSON.stringify(selected));
+        if (cancelled()) return cancelled();
+        launchMessage += " " + modResult.message;
+      } else launchMessage += " Iniciando Among Us sem mods opcionais.";
+      return this.launchDetectedGame(game, launchMessage, true);
     }
-    if (cancelled()) return cancelled();
-    return this.launchDetectedGame(game, "Among Us será iniciado sem mods selecionados.", false);
+    if (selected.length) return { status: "protected", message: "Esta cópia do Among Us está em uma pasta protegida. O SunDash detectou o jogo, mas não pode instalar BepInEx ou plugins sem acesso de escrita." };
+    return this.launchDetectedGame(game, "Among Us será iniciado. Os créditos fixos não puderam ser instalados nesta pasta protegida.", false);
   }
   async openBepInExConsole(game) {
     if (process.platform !== "win32" || !game || !game.root) return;

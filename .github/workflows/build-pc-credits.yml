@@ -1,0 +1,38 @@
+name: Build SunDash fixed PC credits
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/builtin-credits/**'
+      - '.github/workflows/build-pc-credits.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+      - name: Add BepInEx NuGet feed
+        run: dotnet nuget add source https://nuget.bepinex.dev/v3/index.json -n BepInEx
+      - name: Build fixed credit plugin
+        shell: pwsh
+        run: |
+          dotnet build desktop/builtin-credits/SunDashFixedCredits/SunDashFixedCredits.csproj -c Release -o out
+          if (!(Test-Path 'out/SunDashFixedCredits.dll')) { throw 'SunDashFixedCredits.dll não foi gerada.' }
+      - name: Publish fixed plugin for the desktop launcher
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sundash-pc-credits
+          name: SunDash fixed PC credits
+          prerelease: true
+          make_latest: false
+          files: out/SunDashFixedCredits.dll
+          overwrite_files: true
+          fail_on_unmatched_files: true
