@@ -899,7 +899,20 @@
     if(launch){
       if (await mustBlockLaunchForUpdate() || state.updateRequired) { showUpdateRequired(); notify("Atualize o SunDash ou o Among Us antes de jogar."); return; }
       const hasAccountLink = localStorage.getItem("sundash-account-link-ack-v2") === "1" && !!localStorage.getItem("sundash-account-link-store");
-      if (!hasAccountLink && !(await confirmGuestLaunch())) return;
+      let steamGameDetected = false;
+      if (window.SunDashDesktop && typeof window.SunDashDesktop.getGameInstallInfo === "function") {
+        try {
+          const gameInfo = await window.SunDashDesktop.getGameInstallInfo();
+          const installs = Array.isArray(gameInfo.installed) ? gameInfo.installed : [];
+          const selectedInstall = installs.find(item => item.source === gameInfo.selected);
+          steamGameDetected = (selectedInstall || installs[0])?.source === "steam";
+        } catch (_) {
+          steamGameDetected = false;
+        }
+      }
+      // Se o SunDash identificou a instalação selecionada como Steam, não exibe
+      // o aviso de convidado: a abertura será feita pela própria conta Steam.
+      if (!hasAccountLink && !steamGameDetected && !(await confirmGuestLaunch())) return;
       const status=document.querySelector("#launch-status");
       launch.disabled=true;launch.textContent="Abrindo Among Us…";
       try{
