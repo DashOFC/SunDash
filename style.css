@@ -350,3 +350,19 @@ html.desktop-app::-webkit-scrollbar,html.desktop-app body::-webkit-scrollbar,htm
 :root[data-theme="light"] .publish-permission-card{border-color:#c6d8e8;background:linear-gradient(150deg,#fff,#edf4fa);color:#17243a;box-shadow:0 24px 70px rgba(30,55,80,.24)}
 :root[data-theme="light"] .publish-permission-card h2{color:#17243a}
 :root[data-theme="light"] .publish-permission-message{color:#53677f}
+
+
+/* Publicação de pastas: arrastar e soltar exclusivo do Host no launcher de PC. */
+.mod-drop-zone{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  min-height:112px;margin:8px 0 12px;padding:18px;border:1.5px dashed rgba(91,211,238,.58);
+  border-radius:14px;background:linear-gradient(145deg,rgba(82,204,231,.09),rgba(55,119,180,.07));
+  color:var(--text,#edf6ff);text-align:center;cursor:copy;transition:border-color .16s ease,background .16s ease,transform .16s ease;
+}
+.mod-drop-zone strong{font-size:14px;color:var(--cyan,#65dced)}
+.mod-drop-zone span{max-width:520px;color:var(--muted,#aabbd0);font-size:12px;line-height:1.5}
+.mod-drop-zone small{color:var(--muted,#8fa9c2);font-size:10px}
+.mod-drop-zone.drag-active{border-color:#65e7f5;background:rgba(82,204,231,.17);transform:scale(1.01)}
+.mod-drop-zone:focus-visible{outline:2px solid #65dced;outline-offset:3px}
+:root[data-theme="light"] .mod-drop-zone{border-color:#56a9c6;background:linear-gradient(145deg,#edfaff,#f5f9ff);color:#17243a}
+:root[data-theme="light"] .mod-drop-zone span,:root[data-theme="light"] .mod-drop-zone small{color:#53677f}
