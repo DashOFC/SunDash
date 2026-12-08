@@ -339,9 +339,13 @@ class GameManager {
     if (!Array.isArray(selected) || selected.length > 100) throw new Error("A seleção de mods é inválida.");
     const normalized = [], ids = new Set(), names = new Set();
     for (const mod of selected) {
-      const id = String(mod.id || ""), fileName = String(mod.fileName || "");
+      const id = String(mod && mod.id || "");
+      const rawFileName = String(mod && mod.fileName || "").replace(/\\/g, "/");
+      const fileName = path.basename(rawFileName);
       if (!/^[a-f0-9-]{36}$/i.test(id)) throw new Error("Um mod selecionado tem identificador inválido.");
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.(dll|zip)$/i.test(fileName) || fileName.includes("..")) throw new Error("O nome de um arquivo de mod é inválido.");
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.(dll|zip)$/i.test(fileName) || fileName.includes("..")) {
+        throw new Error("O arquivo do mod selecionado tem nome inválido: " + (fileName || "(vazio)") + ". Atualize a lista de mods e tente novamente.");
+      }
       if (ids.has(id)) continue;
       const isZip = /\.zip$/i.test(fileName);
       const installName = isZip ? fileName.replace(/\.zip$/i, "") : fileName;
