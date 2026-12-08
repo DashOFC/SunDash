@@ -140,6 +140,7 @@ autoUpdater.on("error", (error) => {
 let gameManager = null;
 ipcMain.handle("sundash:check-for-updates", () => checkForUpdates());
 ipcMain.handle("sundash:get-game-install-info", () => gameManager.detectInstallations());
+ipcMain.handle("sundash:get-preferred-game", () => gameManager.getPreferredGame());
 ipcMain.handle("sundash:set-preferred-game", (_event, source) => gameManager.setPreferredGame(source));
 ipcMain.handle("sundash:get-loader-status", () => gameManager.getLoaderStatus());
 ipcMain.handle("sundash:get-bepinex-download-status", () => gameManager.getBepInExDownloadStatus());
