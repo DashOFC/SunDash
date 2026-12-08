@@ -1115,6 +1115,10 @@
   if (window.SunDashDesktop && typeof window.SunDashDesktop.onUpdateStatus === "function") {
     window.SunDashDesktop.onUpdateStatus(data => {
       desktopUpdateStatus = data && data.message ? data.message : desktopUpdateStatus;
+      if (data && data.installedVersion) {
+        const label = $("#sundash-version-label");
+        if (label) label.textContent = "v" + data.installedVersion + " · Feito por Dash";
+      }
       const status = $("#desktop-update-status"); if (status) status.textContent = desktopUpdateStatus;
       if (data && (data.state === "available" || data.state === "downloading" || data.state === "downloaded")) {
         const previous = state.updateRequired && state.updateRequired.kind === "desktop-launcher" ? state.updateRequired : {};
