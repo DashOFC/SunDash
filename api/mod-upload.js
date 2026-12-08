@@ -24,11 +24,11 @@ module.exports = async (req, res) => {
       request: req,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         const ext = String(pathname).toLowerCase().split(".").pop();
-        if (ext !== "dll") throw new Error("O SunDash instala somente plugins DLL diretos.");
+        if (!["dll","zip"].includes(ext)) throw new Error("Envie uma DLL de plugin ou um pacote ZIP.");
         let meta = {};
         try { meta = JSON.parse(clientPayload || "{}"); } catch {}
         return {
-          allowedContentTypes: ["application/octet-stream","application/x-msdownload","application/vnd.microsoft.portable-executable"],
+          allowedContentTypes: ["application/octet-stream","application/x-msdownload","application/vnd.microsoft.portable-executable","application/zip","application/x-zip-compressed","application/x-zip"],
           addRandomSuffix: true,
           maximumSizeInBytes: 100 * 1024 * 1024,
           tokenPayload: JSON.stringify({
