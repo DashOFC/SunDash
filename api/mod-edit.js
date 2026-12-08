@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
   const kind = String(body.kind || "").trim().slice(0, 40);
   const version = String(body.version || "").trim().slice(0, 20) || "—";
   const detail = String(body.detail || "").trim().slice(0, 400);
-  const required = body.required === true;
+  const required = typeof body.required === "boolean" ? body.required : null;
 
   if (!/^[a-f0-9-]{36}$/i.test(id)) return res.status(400).json({ error: "Identificador de mod inválido." });
   if (name.length < 2) return res.status(400).json({ error: "O nome precisa ter pelo menos 2 caracteres." });
@@ -31,7 +31,7 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: "Os dados deste mod são inválidos." });
     }
 
-    const updated = { ...record, name, kind, version, detail, required, updatedAt: new Date().toISOString() };
+    const updated = { ...record, name, kind, version, detail, required: required === null ? record.required === true : required, updatedAt: new Date().toISOString() };
     await put(metaPath, JSON.stringify(updated), {
       access: "private",
       addRandomSuffix: false,
