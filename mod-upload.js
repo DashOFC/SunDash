@@ -1,9 +1,10 @@
 import { upload } from "https://esm.sh/@vercel/blob@2.3.0/client";
 
-async function readDroppedEntry(entry) {
+async function readDroppedEntry(entry, prefix = "") {
+  const relativePath = prefix + entry.name;
   if (entry.isFile) {
     const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
-    return [{ file, path: entry.name }];
+    return [{ file, path: relativePath }];
   }
   if (!entry.isDirectory) return [];
   const reader = entry.createReader();
@@ -13,8 +14,9 @@ async function readDroppedEntry(entry) {
     if (!batch.length) break;
     children.push(...batch);
   }
-  const nested = await Promise.all(children.map(readDroppedEntry));
-  return nested.flat().map(item => ({ ...item, path: item.path }));
+  const childPrefix = prefix ? relativePath + "/" : "";
+  const nested = await Promise.all(children.map(child => readDroppedEntry(child, childPrefix)));
+  return nested.flat();
 }
 
 async function collectDroppedItems(dataTransfer) {
