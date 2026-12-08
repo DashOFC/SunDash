@@ -227,8 +227,8 @@
     }
 
     const selectedMods = state.mods.filter(m => isModActive(m.id) && isModCompatibleWithCurrentPlatform(m));
-    const invalidMod = selectedMods.find(m => !String(m.fileName || "").toLowerCase().endsWith(".dll"));
-    if (invalidMod) { notify('O mod "' + invalidMod.name + '" não é uma DLL aceita pelo loader atual.'); return; }
+    const invalidMod = selectedMods.find(m => !/\\.(dll|zip)$/i.test(String(m.fileName || "")));
+    if (invalidMod) { notify('O mod "' + invalidMod.name + '" não é um arquivo DLL/ZIP aceito pelo loader do PC.'); return; }
     const payload = JSON.stringify(selectedMods.map(m => ({id:m.id,fileName:m.fileName,name:m.name,version:m.version,kind:m.kind,platforms:m.platforms})));
     const result = bridge.openAmongUs(payload);
     if (result === "loader_opened") notify("Abrindo Among Us pelo FusionCore. Confira o indicador da conta no menu do jogo.");
