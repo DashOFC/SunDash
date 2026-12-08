@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
     try {
       const item = await readSuggestion(id);
       if (!item) return res.status(404).json({ error: "Essa sugestão não foi encontrada." });
-      const reply = { id: crypto.randomUUID(), role, author: role === "host" ? "HOST" : "ADMINISTRADOR DASH", text: message, createdAt: new Date().toISOString() };
+      const reply = { id: crypto.randomUUID(), role, author: role === "host" ? "HOST" : "ADMINISTRADOR " + identity(req).toUpperCase(), text: message, createdAt: new Date().toISOString() };
       item.replies = Array.isArray(item.replies) ? item.replies : [];
       item.replies.push(reply);
       await put("suggestions/" + id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });

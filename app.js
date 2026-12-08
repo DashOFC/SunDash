@@ -567,7 +567,7 @@
       const replies = Array.isArray(s.replies) ? s.replies : [];
       return `<article class="list-item suggestion-card"><span class="tag">${category === "mod" ? "SUGESTÃO DE MOD" : "SUGESTÃO DA COMUNIDADE"}</span>${s.authorRole === "admin" ? `<span class="tag admin-suggestion-author">✦ ADMIN · ${escapeHtml(s.authorName || "Administrador")}</span>` : s.authorRole === "host" ? `<span class="tag admin-suggestion-author">✦ HOST</span>` : ""}<strong>${escapeHtml(s.name || "Visitante")}</strong><p>${escapeHtml(s.text)}</p><small>${s.createdAt ? new Date(s.createdAt).toLocaleString("pt-BR") : ""}</small>
         ${replies.length ? `<div class="suggestion-replies">${replies.map(reply => `<div class="suggestion-reply ${reply.role === "host" ? "host-reply" : "admin-reply"}"><strong>${reply.role === "host" ? "✦ HOST RESPONDEU" : `✦ ${escapeHtml(reply.author || "ADMINISTRADOR RESPONDEU")}`}</strong><p>${escapeHtml(reply.text)}</p><small>${reply.createdAt ? new Date(reply.createdAt).toLocaleString("pt-BR") : ""}</small>${canReply && (userRole === "host" || (userRole === "admin" && reply.role === "admin")) ? `<button class="button-secondary suggestion-delete-reply" type="button" data-delete-reply="${escapeHtml(s.id)}" data-reply-id="${escapeHtml(reply.id)}">Apagar resposta</button>` : ""}</div>`).join("")}</div>` : ""}
-        ${canReply ? `<button class="button-secondary suggestion-reply-open" type="button" data-reply-suggestion="${escapeHtml(s.id)}">↩ Responder</button><form class="suggestion-reply-form" data-reply-form="${escapeHtml(s.id)}" hidden><label>Resposta como ${userRole === "host" ? "HOST" : "ADMINISTRADOR DASH"}</label><textarea name="message" maxlength="1200" minlength="2" required placeholder="Escreva uma resposta para esta ideia..."></textarea><div class="suggestion-reply-actions"><button class="button-primary" type="submit">Publicar resposta</button><button class="button-secondary" type="button" data-cancel-reply>Cancelar</button></div></form>` : ""}
+        ${canReply ? `<button class="button-secondary suggestion-reply-open" type="button" data-reply-suggestion="${escapeHtml(s.id)}">↩ Responder</button><form class="suggestion-reply-form" data-reply-form="${escapeHtml(s.id)}" hidden><label>Resposta como ${userRole === "host" ? "HOST" : "ADMINISTRADOR " + (adminIdentity || "dash").toUpperCase()}</label><textarea name="message" maxlength="1200" minlength="2" required placeholder="Escreva uma resposta para esta ideia..."></textarea><div class="suggestion-reply-actions"><button class="button-primary" type="submit">Publicar resposta</button><button class="button-secondary" type="button" data-cancel-reply>Cancelar</button></div></form>` : ""}
         ${allowDelete ? `<button class="button-secondary suggestion-delete" type="button" data-delete-suggestion="${escapeHtml(s.id)}">Apagar mensagem</button>` : ""}
       </article>`;
     }).join("")}</div>` : `<div class="empty-state"><div class="empty-icon">✎</div><h3>${category === "mod" ? "Nenhuma sugestão de mod ainda" : "Nenhuma sugestão ainda"}</h3><p>${category === "mod" ? "Quando alguém sugerir um mod, ele aparecerá aqui para todos." : "Quando alguém enviar uma ideia, ela aparecerá aqui para todos."}</p></div>`;
@@ -1075,10 +1075,11 @@
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify(hostSwitchToAdmin ? {switchTo:"admin"} : {password:credentials.password,role,identity:role === "admin" ? identity : undefined})
       });
-      if (!response.ok) throw new Error("Senha incorreta");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Senha incorreta");
       adminAuthenticated = true;
-      userRole = role;
-      if (role === "admin") adminIdentity = hostSwitchToAdmin ? "dash" : identity || adminIdentity || "volkmann";
+      userRole = data.role || role;
+      if (userRole === "admin") adminIdentity = data.identity || (hostSwitchToAdmin ? "dash" : identity || adminIdentity || "volkmann");
       document.querySelectorAll('[data-area="guest"]').forEach(button => { button.disabled = role === "admin"; button.setAttribute("aria-disabled", String(role === "admin")); });
       state.area = role;
       state.tab = "Visão geral";
@@ -1086,7 +1087,7 @@
       state.diagnosticsLoaded = false;
       render();
       loadAdminSuggestions();
-      notify(role === "host" ? "Cargo alterado para Host." : "Bem-vindo, " + (identity === "minelucas" ? "MineLucas" : "VolkmannGG") + ".");
+      notify(userRole === "host" ? "Cargo alterado para Host." : "Bem-vindo, " + (adminIdentity === "dash" ? "Admin Dash" : adminIdentity === "minelucas" ? "MineLucas" : "VolkmannGG") + ".");
     } catch (_) {
       notify(role === "host" ? "Senha do Host incorreta." : "Acesso negado. Verifique a senha.");
     }
