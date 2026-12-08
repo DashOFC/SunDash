@@ -16,7 +16,7 @@ autoUpdater.allowDowngrade = false;
 
 function sendUpdateStatus(state, message, version) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  mainWindow.webContents.send("sundash:update-status", { state, message, version: version || null });
+  mainWindow.webContents.send("sundash:update-status", { state, message, version: version || null, installedVersion: app.getVersion() });
 }
 
 function createWindow() {
