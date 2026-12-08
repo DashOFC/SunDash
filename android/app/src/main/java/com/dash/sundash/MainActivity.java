@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Build;
 import android.provider.Settings;
 import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
@@ -33,6 +34,8 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://sundash.vercel.app/";
     private static final String HOME_HOST = "sundash.vercel.app";
     private static final String ACCOUNT_HOST = "accounts.innersloth.com";
+    private static final int FILE_CHOOSER_REQUEST_CODE = 7201;
+    private ValueCallback<Uri[]> pendingFileChooser;
     private WebView web;
     private LinearLayout accountToolbar;
     private String pendingSharedUrl = "";
@@ -70,7 +73,26 @@ public class MainActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback,
+                                             FileChooserParams fileChooserParams) {
+                if (pendingFileChooser != null) {
+                    pendingFileChooser.onReceiveValue(null);
+                    pendingFileChooser = null;
+                }
+                pendingFileChooser = filePathCallback;
+                try {
+                    Intent chooserIntent = fileChooserParams.createIntent();
+                    startActivityForResult(chooserIntent, FILE_CHOOSER_REQUEST_CODE);
+                    return true;
+                } catch (Exception error) {
+                    pendingFileChooser.onReceiveValue(null);
+                    pendingFileChooser = null;
+                    return false;
+                }
+            }
+        });
         web.addJavascriptInterface(new SunDashBridge(), "SunDashNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -633,6 +655,17 @@ public class MainActivity extends Activity {
                 SunDashDiagnostics.mark(this, "game_direct_fallback_failed", fallbackError.toString());
             }
             return "launch_failed";
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == FILE_CHOOSER_REQUEST_CODE) {
+            if (pendingFileChooser == null) return;
+            Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+            pendingFileChooser.onReceiveValue(results);
+            pendingFileChooser = null;
         }
     }
 
