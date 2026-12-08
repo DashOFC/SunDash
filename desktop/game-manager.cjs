@@ -310,10 +310,12 @@ class GameManager {
     for (const mod of selected) {
       const id = String(mod.id || ""), fileName = String(mod.fileName || "");
       if (!/^[a-f0-9-]{36}$/i.test(id)) throw new Error("Um mod selecionado tem identificador inválido.");
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.dll$/i.test(fileName) || fileName.includes("..")) throw new Error("O nome de um arquivo de mod é inválido.");
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\\.(dll|zip)$/i.test(fileName) || fileName.includes("..")) throw new Error("O nome de um arquivo de mod é inválido.");
       if (ids.has(id)) continue;
-      if (names.has(fileName.toLowerCase())) throw new Error("Dois mods usam o mesmo nome de DLL.");
-      ids.add(id); names.add(fileName.toLowerCase()); normalized.push({ id, fileName });
+      const isZip = /\\.zip$/i.test(fileName);
+      const installName = isZip ? fileName.replace(/\\.zip$/i, "") : fileName;
+      if (names.has(installName.toLowerCase())) throw new Error("Dois mods usam o mesmo nome de instalação.");
+      ids.add(id); names.add(installName.toLowerCase()); normalized.push({ id, fileName, isZip, installName });
     }
     const pluginRoot = path.join(game.root, "BepInEx", "plugins");
     await fsp.mkdir(pluginRoot, { recursive: true });
@@ -328,24 +330,49 @@ class GameManager {
         if (!response.ok) throw new Error("Não foi possível baixar o mod " + mod.fileName + " (HTTP " + response.status + ").");
         const bytes = Buffer.from(await response.arrayBuffer());
         if (!bytes.length || bytes.length > MAX_MOD_BYTES) throw new Error("O mod " + mod.fileName + " está vazio ou excede 100 MB.");
-        getManagedAssemblyInfo(bytes);
-        await fsp.writeFile(path.join(stage, mod.fileName), bytes, { flag: "wx" });
+        if (!mod.isZip) {
+          getManagedAssemblyInfo(bytes);
+          await fsp.writeFile(path.join(stage, mod.fileName), bytes, { flag: "wx" });
+          continue;
+        }
+        const archive = path.join(stage, mod.fileName);
+        const extracted = path.join(stage, mod.installName);
+        await fsp.writeFile(archive, bytes, { flag: "wx" });
+        await fsp.mkdir(extracted, { recursive: true });
+        await extract(archive, { dir: extracted });
+        const files = await walkFiles(extracted);
+        if (!files.length || files.length > 2000) throw new Error("O ZIP " + mod.fileName + " está vazio ou contém arquivos demais.");
+        let totalBytes = 0, dllCount = 0;
+        for (const file of files) {
+          totalBytes += (await fsp.stat(file.absolute)).size;
+          if (totalBytes > 500 * 1024 * 1024) throw new Error("O conteúdo extraído de " + mod.fileName + " excede 500 MB.");
+          if (/\\.dll$/i.test(file.relative)) {
+            const dll = await fsp.readFile(file.absolute);
+            getManagedAssemblyInfo(dll);
+            dllCount++;
+          }
+        }
+        if (!dllCount) throw new Error("O ZIP " + mod.fileName + " não contém nenhuma DLL .NET compatível com BepInEx IL2CPP x64.");
       }
       for (const mod of normalized) {
-        const target = path.join(pluginRoot, mod.fileName);
-        if (fs.existsSync(target) && !oldNames.has(mod.fileName)) throw new Error("Já existe " + mod.fileName + " em BepInEx/plugins e ele não foi instalado pelo SunDash. Renomeie ou mova esse arquivo antes de continuar.");
+        const target = path.join(pluginRoot, mod.installName);
+        if (fs.existsSync(target) && !oldNames.has(mod.installName) && !oldNames.has(mod.fileName)) {
+          throw new Error("Já existe " + mod.installName + " em BepInEx/plugins e ele não foi instalado pelo SunDash. Renomeie ou mova essa pasta antes de continuar.");
+        }
       }
-      for (const name of oldNames) {
-        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.dll$/i.test(name) || names.has(name.toLowerCase())) continue;
-        await fsp.rm(path.join(pluginRoot, name), { force: true });
+      for (const oldName of oldNames) {
+        if (names.has(String(oldName).replace(/\\.zip$/i, "").toLowerCase())) continue;
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}(?:\\.dll)?$/i.test(oldName)) continue;
+        await fsp.rm(path.join(pluginRoot, oldName), { recursive: true, force: true });
       }
       for (const mod of normalized) {
-        const target = path.join(pluginRoot, mod.fileName);
-        await fsp.rm(target, { force: true });
-        await fsp.copyFile(path.join(stage, mod.fileName), target, fs.constants.COPYFILE_EXCL);
+        const target = path.join(pluginRoot, mod.installName);
+        await fsp.rm(target, { recursive: true, force: true });
+        if (mod.isZip) await fsp.cp(path.join(stage, mod.installName), target, { recursive: true, errorOnExist: true });
+        else await fsp.copyFile(path.join(stage, mod.fileName), target, fs.constants.COPYFILE_EXCL);
       }
-      await fsp.writeFile(stateFile, JSON.stringify(normalized.map(item => item.fileName), null, 2));
-      return { count: normalized.length, pluginDirectory: pluginRoot, message: normalized.length ? normalized.length + " plugin(s) Windows instalados em BepInEx/plugins." : "Os plugins gerenciados pelo SunDash foram removidos." };
+      await fsp.writeFile(stateFile, JSON.stringify(normalized.map(item => item.installName), null, 2));
+      return { count: normalized.length, pluginDirectory: pluginRoot, message: normalized.length ? normalized.length + " mod(s) Windows instalados em BepInEx/plugins (DLLs e pacotes ZIP extraídos)." : "Os mods gerenciados pelo SunDash foram removidos." };
     } finally { await fsp.rm(stage, { recursive: true, force: true }).catch(() => {}); }
   }
   async installBuiltinCreditPlugins(game) {
