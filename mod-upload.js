@@ -118,7 +118,7 @@ document.addEventListener("submit", async (event) => {
   const detail = form.querySelector("#mod-detail").value.trim();
   const version = form.querySelector("#mod-version").value.trim() || "—";
   const kind = form.querySelector("#mod-kind").value;
-  const platformChoice = form.querySelector("#mod-platforms")?.value || "android";
+  const platformChoice = form.querySelector("#mod-platforms")?.value || "both";
   const platforms = platformChoice === "both" ? ["android","windows"] : [platformChoice];
   const required = form.querySelector("#mod-required")?.checked === true;
   const button = form.querySelector('button[type="submit"]');
