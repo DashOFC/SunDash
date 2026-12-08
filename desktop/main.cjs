@@ -7,6 +7,8 @@ const GameManager = require("./game-manager.cjs");
 const APP_URL = "https://sundash.vercel.app/";
 let mainWindow = null;
 let updateCheckRunning = false;
+let mandatoryUpdateVersion = null;
+let mandatoryUpdateDialogShown = false;
 
 autoUpdater.autoDownload = true;
 autoUpdater.autoInstallOnAppQuit = true;
@@ -82,11 +84,21 @@ autoUpdater.on("checking-for-update", () => {
   sendUpdateStatus("checking", "Verificando atualizações do SunDash…");
 });
 
-autoUpdater.on("update-available", (info) => {
-  const message = "A versão " + info.version + " está disponível e será baixada em segundo plano.";
+autoUpdater.on("update-available", async (info) => {
+  mandatoryUpdateVersion = info.version;
+  const message = "A versão " + info.version + " é obrigatória e será baixada automaticamente.";
   sendUpdateStatus("available", message, info.version);
-  if (Notification.isSupported()) {
-    new Notification({ title: "Atualização do SunDash disponível", body: message }).show();
+  if (!mandatoryUpdateDialogShown && mainWindow && !mainWindow.isDestroyed()) {
+    mandatoryUpdateDialogShown = true;
+    await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      title: "Atualização obrigatória do SunDash",
+      message: "Você precisa atualizar o SunDash para continuar.",
+      detail: "A versão instalada (" + app.getVersion() + ") está desatualizada. A versão " + info.version + " será baixada automaticamente. Quando o download terminar, reinicie o launcher para concluir a atualização.",
+      buttons: ["Entendi"],
+      defaultId: 0,
+      noLink: true
+    });
   }
 });
 
@@ -103,15 +115,21 @@ autoUpdater.on("update-downloaded", async (info) => {
   sendUpdateStatus("downloaded", "Atualização " + info.version + " pronta. Reinicie o SunDash para instalar.", info.version);
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const choice = await dialog.showMessageBox(mainWindow, {
-    type: "info",
-    title: "Atualização pronta",
-    message: "A atualização " + info.version + " do SunDash foi baixada.",
-    detail: "Deseja reiniciar agora para concluir a instalação?",
-    buttons: ["Reiniciar agora", "Mais tarde"],
+    type: mandatoryUpdateVersion ? "warning" : "info",
+    title: mandatoryUpdateVersion ? "Atualização obrigatória pronta" : "Atualização pronta",
+    message: mandatoryUpdateVersion
+      ? "A atualização " + info.version + " é necessária para continuar usando o SunDash."
+      : "A atualização " + info.version + " do SunDash foi baixada.",
+    detail: mandatoryUpdateVersion
+      ? "Reinicie agora para instalar a versão obrigatória. Se fechar o launcher, a instalação será concluída ao sair."
+      : "Deseja reiniciar agora para concluir a instalação?",
+    buttons: mandatoryUpdateVersion ? ["Reiniciar agora", "Fechar SunDash"] : ["Reiniciar agora", "Mais tarde"],
     defaultId: 0,
-    cancelId: 1
+    cancelId: 1,
+    noLink: true
   });
   if (choice.response === 0) autoUpdater.quitAndInstall();
+  else if (mandatoryUpdateVersion) app.quit();
 });
 
 autoUpdater.on("error", (error) => {
