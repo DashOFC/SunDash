@@ -31,7 +31,9 @@ module.exports = async (req, res) => {
       item.replies = Array.isArray(item.replies) ? item.replies : [];
       item.replies.push(reply);
       await put("suggestions/" + id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });
-      return res.status(200).json({ ok: true, suggestion: item, reply });
+      const publicItem = { ...item };
+      delete publicItem.ownerTokenHash;
+      return res.status(200).json({ ok: true, suggestion: publicItem, reply });
     } catch (error) {
       console.error("Could not save suggestion reply", error);
       return res.status(503).json({ error: "Não foi possível publicar a resposta agora." });
