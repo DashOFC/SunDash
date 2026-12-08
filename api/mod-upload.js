@@ -1,23 +1,9 @@
-const crypto = require("crypto");
 const { handleUpload } = require("@vercel/blob/client");
-function validAdmin(req) {
-  const secret = process.env.SUNDASH_HOST_PASSWORD;
-  if (!secret) return false;
-  const cookie = String(req.headers.cookie || "").split(";").map(v => v.trim()).find(v => v.startsWith("sundash_admin="));
-  if (!cookie) return false;
-  const token = decodeURIComponent(cookie.slice("sundash_admin=".length));
-  const [issued, signature] = token.split(".");
-  if (!/^\d+$/.test(issued || "") || !signature) return false;
-  const age = Date.now() - Number(issued);
-  if (age < 0 || age > 8 * 60 * 60 * 1000) return false;
-  const expected = crypto.createHmac("sha256", secret).update(issued).digest("hex");
-  const a = Buffer.from(signature), b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
+const { requireRole } = require("./_auth");
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({error:"Method not allowed"}); }
-  if (!validAdmin(req)) return res.status(401).json({error:"Apenas o Host pode publicar mods."});
+  if (requireRole(req, ["host"]) !== "host") return res.status(401).json({error:"Apenas o Host pode publicar mods."});
   try {
     const result = await handleUpload({
       body: req.body,
