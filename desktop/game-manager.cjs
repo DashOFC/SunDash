@@ -190,12 +190,18 @@ class GameManager {
   async getPreferences() {
     return safeJson(await fsp.readFile(path.join(this.app.getPath("userData"), "game-preferences.json"), "utf8").catch(() => "{}"), {});
   }
+  async getPreferredGame() {
+    const prefs = await this.getPreferences();
+    return ["steam", "epic", "xbox"].includes(prefs.preferredSource) ? prefs.preferredSource : "";
+  }
   async setPreferredGame(source) {
-    if (!["steam", "epic", "xbox"].includes(source)) throw new Error("Plataforma inválida.");
-    const prefs = await this.getPreferences(); prefs.preferredSource = source;
+    if (!["", "steam", "epic", "xbox"].includes(source)) throw new Error("Plataforma inválida.");
+    const prefs = await this.getPreferences();
+    if (source) prefs.preferredSource = source;
+    else delete prefs.preferredSource;
     await fsp.mkdir(this.app.getPath("userData"), { recursive: true });
     await fsp.writeFile(path.join(this.app.getPath("userData"), "game-preferences.json"), JSON.stringify(prefs, null, 2));
-    return { ok: true, preferredSource: source };
+    return { ok: true, preferredSource: source || "" };
   }
   async detectInstallations() {
     const all = [...detectSteam(), ...detectEpic(), ...detectXboxAndStore()], seen = new Set();
@@ -290,9 +296,10 @@ class GameManager {
     })();
     return this.loaderDownloadPromise;
   }
-  async installBepInEx() {
-    const info = await this.detectInstallations(), prefs = await this.getPreferences();
-    const game = chooseGameInstallation(info.installed, prefs.preferredSource || info.selected);
+  async installBepInEx(gameOverride = null) {
+    const info = gameOverride ? null : await this.detectInstallations();
+    const prefs = gameOverride ? null : await this.getPreferences();
+    const game = gameOverride || chooseGameInstallation(info.installed, prefs.preferredSource || info.selected);
     if (!game || !game.exe) throw new Error("Instale o Among Us para PC antes de instalar o BepInEx.");
     if (!game.canInstallMods) throw new Error("A instalação detectada está em uma pasta protegida ou sem permissão de escrita. Para mods, use uma instalação Steam/Epic ou XboxGames em pasta gravável.");
     const current = this.getLoaderStatusFor(game);
@@ -432,7 +439,7 @@ class GameManager {
     if (!Array.isArray(selected) || selected.length > 100) return { status: "invalid-mod-selection", message: "A seleção de mods é inválida." };
     if (game.canInstallMods) {
       if (!this.getLoaderStatusFor(game).ready) {
-        try { await this.installBepInEx(); }
+        try { await this.installBepInEx(game); }
         catch (error) { return { status: "loader-install-failed", source: game.source, message: error.message || "Não foi possível instalar o BepInEx nesta instalação." }; }
       }
       if (cancelled()) return cancelled();
@@ -472,9 +479,11 @@ class GameManager {
     await fsp.mkdir(path.dirname(scriptPath), { recursive: true });
     await fsp.writeFile(scriptPath, script, "utf8");
     const command = 'title SunDash - BepInEx && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + scriptPath + '" -LogPath "' + logPath + '"';
-    this.bepInExConsoleProcess = spawn("cmd.exe", ["/k", command], {
+    const consoleProcess = spawn("cmd.exe", ["/d", "/s", "/k", command], {
       detached: true, stdio: "ignore", windowsHide: false
     });
+    consoleProcess.on("error", () => {});
+    this.bepInExConsoleProcess = consoleProcess;
     this.bepInExConsoleProcess.unref();
   }
   async waitForBepInExLog(game, timeoutMs = 35000, knownInitialMtime = null) {
