@@ -250,9 +250,10 @@ public class MainActivity extends Activity {
                 long newCode = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
                 long oldCode = Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode;
                 if (newCode <= oldCode) throw new Exception("A versão baixada não é mais recente que a instalada.");
+                final File completedApk = apk;
                 runOnUiThread(() -> {
                     progress.dismiss();
-                    pendingUpdateApk = apk;
+                    pendingUpdateApk = completedApk;
                     launchSunDashPackageInstaller();
                 });
             } catch (Exception error) {
