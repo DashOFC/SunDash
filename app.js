@@ -67,10 +67,13 @@
     if (!state.updateRequired || document.getElementById("required-update-overlay")) return;
     state.updateOverlayOpen = true;
     const update = state.updateRequired;
-    const launcher = update.kind === "launcher";
+    const desktopLauncher = update.kind === "desktop-launcher";
+    const launcher = update.kind === "launcher" || desktopLauncher;
     const heading = launcher ? "Atualize o SunDash" : "Atualize o Among Us";
-    let detail = launcher
-      ? "Esta versão do SunDash (" + escapeHtml(update.installed || "desconhecida") + ") está desatualizada. Instale a versão " + escapeHtml(update.required || "mais recente") + " para liberar o jogo."
+    let detail = desktopLauncher
+      ? "A versão instalada (" + escapeHtml(update.installed || "atual") + ") está desatualizada. A versão " + escapeHtml(update.required || "mais recente") + " está sendo baixada automaticamente. " + (update.downloaded ? "Reinicie o SunDash para concluir a instalação." : "Aguarde o download e reinicie o launcher quando a atualização estiver pronta.")
+      : launcher
+        ? "Esta versão do SunDash (" + escapeHtml(update.installed || "desconhecida") + ") está desatualizada. Instale a versão " + escapeHtml(update.required || "mais recente") + " para liberar o jogo."
       : update.kind === "unsupported"
         ? "O Among Us está na versão " + escapeHtml(update.installed || "mais recente") + ", mas o SunDash ainda não oferece suporte. Aguarde uma versão compatível do launcher."
         : "O Among Us está na versão " + escapeHtml(update.installed || "desconhecida") + ". Atualize para " + escapeHtml(update.required || "a versão mais recente") + " para continuar.";
@@ -84,7 +87,7 @@
       <h2 id="required-update-title" style="margin:0 0 12px;font-size:25px">${heading}</h2>
       <p style="margin:0;color:#c1d2e5;font-size:14px;line-height:1.65">${detail}</p>
       <p style="margin:14px 0 20px;color:#8fa9c2;font-size:12px;line-height:1.55">A opção de jogar fica bloqueada até a atualização. Você pode fechar esta tela somente para explorar a biblioteca de mods.</p>
-      <button id="required-update-action" type="button" style="width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(110deg,#55dced,#49a9ed);color:#061421;font-weight:900;font-size:14px;cursor:pointer">${launcher ? "Baixar atualização do SunDash" : update.kind === "unsupported" ? "Entendi" : "Atualizar Among Us"}</button>
+      <button id="required-update-action" type="button" style="width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(110deg,#55dced,#49a9ed);color:#061421;font-weight:900;font-size:14px;cursor:pointer">${desktopLauncher ? (update.downloaded ? "Reinicie o SunDash" : "Aguardando atualização…") : launcher ? "Baixar atualização do SunDash" : update.kind === "unsupported" ? "Entendi" : "Atualizar Among Us"}</button>
       <small style="display:block;margin-top:12px;color:#8198b1">O jogo só será liberado depois que a versão correta for detectada.</small>
     </section>`;
     document.body.appendChild(overlay);
@@ -96,7 +99,8 @@
       notify("Você pode explorar os mods, mas o jogo continua bloqueado até atualizar.");
     });
     overlay.querySelector("#required-update-action").addEventListener("click", () => {
-      if (launcher && update.url) window.open(update.url, "_blank", "noopener");
+      if (desktopLauncher) notify(update.downloaded ? "Use a janela de atualização do SunDash para reiniciar e instalar." : "O SunDash está baixando a atualização automaticamente.");
+      else if (launcher && update.url) window.open(update.url, "_blank", "noopener");
       else if (update.kind === "game") window.open("https://play.google.com/store/apps/details?id=com.innersloth.spacemafia", "_blank", "noopener");
     });
   }
@@ -133,6 +137,10 @@
   }
 
   async function mustBlockLaunchForUpdate() {
+    if (window.SunDashDesktop && state.updateRequired && state.updateRequired.kind === "desktop-launcher") {
+      showUpdateRequired();
+      return true;
+    }
     const bridge = window.SunDashNative;
     if (!bridge) return false;
     try {
@@ -1108,6 +1116,18 @@
     window.SunDashDesktop.onUpdateStatus(data => {
       desktopUpdateStatus = data && data.message ? data.message : desktopUpdateStatus;
       const status = $("#desktop-update-status"); if (status) status.textContent = desktopUpdateStatus;
+      if (data && (data.state === "available" || data.state === "downloading" || data.state === "downloaded")) {
+        const previous = state.updateRequired && state.updateRequired.kind === "desktop-launcher" ? state.updateRequired : {};
+        state.updateRequired = {
+          kind: "desktop-launcher",
+          installed: "versão atual",
+          required: data.version || previous.required || "nova versão",
+          downloaded: data.state === "downloaded"
+        };
+        showUpdateRequired();
+        const action = document.querySelector("#required-update-action");
+        if (action && state.updateRequired.downloaded) action.textContent = "Reinicie o SunDash";
+      }
     });
   }
   if (window.SunDashDesktop && typeof window.SunDashDesktop.onBepInExDownloadStatus === "function") {
