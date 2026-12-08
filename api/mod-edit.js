@@ -16,11 +16,14 @@ module.exports = async (req, res) => {
   const version = String(body.version || "").trim().slice(0, 20) || "—";
   const detail = String(body.detail || "").trim().slice(0, 400);
   const required = typeof body.required === "boolean" ? body.required : null;
+  const allowedPlatforms = ["android","windows"];
+  const platforms = Array.isArray(body.platforms) ? [...new Set(body.platforms.filter(value => allowedPlatforms.includes(value)))] : null;
 
   if (!/^[a-f0-9-]{36}$/i.test(id)) return res.status(400).json({ error: "Identificador de mod inválido." });
   if (name.length < 2) return res.status(400).json({ error: "O nome precisa ter pelo menos 2 caracteres." });
   if (kind.length < 2) return res.status(400).json({ error: "Selecione o tipo do mod." });
   if (detail.length < 3) return res.status(400).json({ error: "A descrição precisa ter pelo menos 3 caracteres." });
+  if (!platforms || !platforms.length) return res.status(400).json({ error: "Selecione ao menos uma plataforma compatível." });
 
   const metaPath = "mods/meta/" + id + ".json";
   try {
@@ -31,7 +34,7 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: "Os dados deste mod são inválidos." });
     }
 
-    const updated = { ...record, name, kind, version, detail, required: required === null ? record.required === true : required, updatedAt: new Date().toISOString() };
+    const updated = { ...record, name, kind, version, detail, platforms, platformsExplicitlySet: true, required: required === null ? record.required === true : required, updatedAt: new Date().toISOString() };
     await put(metaPath, JSON.stringify(updated), {
       access: "private",
       addRandomSuffix: false,
@@ -48,6 +51,7 @@ module.exports = async (req, res) => {
         detail: updated.detail,
         version: updated.version,
         kind: updated.kind,
+        platforms: updated.platforms,
         fileName: updated.fileName,
         required: updated.required === true,
         size: updated.size,
