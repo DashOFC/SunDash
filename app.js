@@ -347,9 +347,10 @@
   }
   function isModActive(id) { return state.activeMods.includes(id); }
   function isModCompatibleWithCurrentPlatform(mod) {
-    if (!window.SunDashNative) return true;
     const platforms = Array.isArray(mod && mod.platforms) ? mod.platforms.map(value => String(value).toLowerCase()) : [];
-    return platforms.length === 0 || platforms.includes("android");
+    if (window.SunDashDesktop) return platforms.length === 0 || platforms.includes("windows");
+    if (window.SunDashNative) return platforms.length === 0 || platforms.includes("android");
+    return true;
   }
   function toggleMod(id) {
     const mod = state.mods.find(item => item.id === id);
@@ -458,7 +459,7 @@
     return `<section class="panel"><h3>Publicar novo mod</h3><p>Publique somente plugins em DLL direta compatíveis com Android ARM64, IL2CPP e a versão do jogo. Somente o Host pode publicar.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: EHR — Mod de funções"></div><div class="field"><label for="mod-kind">Tipo de mod</label><select id="mod-kind" required><option value="Mod de funções (EHR)">Mod de funções (EHR)</option><option value="DLL / Plugin">DLL / Plugin</option><option value="Pacote de funções">Pacote de funções</option><option value="Configuração">Configuração</option></select></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva as funções e compatibilidade do mod..."></textarea></div><div class="field"><label for="mod-file">Arquivo do mod</label><input id="mod-file" type="file" accept=".dll,application/octet-stream,application/x-msdownload,application/vnd.microsoft.portable-executable" required><small>Formato aceito: DLL de plugin · Até 100 MB</small></div><label class="list-item" style="display:flex;gap:10px;align-items:flex-start;padding:12px"><input id="mod-required" type="checkbox" style="margin-top:3px"><span><strong>Não permitir desativar este mod</strong><small style="display:block">O mod será ativado automaticamente para usuários com plataforma compatível e não poderá ser desativado.</small></span></label><button class="button-primary" type="submit">Escolher e publicar mod</button><span id="upload-status" class="form-note">O seletor abrirá os arquivos deste dispositivo. O envio será feito para o armazenamento do SunDash.</span><p class="form-note">A DLL será instalada em BepInEx/plugins antes de abrir o jogo. A cópia do arquivo não garante compatibilidade nem execução do plugin.</p></form></section>`;
   }
   function openModEditor(id) {
-    if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode editar mods."); return; }
+    if (!adminAuthenticated || (state.area !== "host" && state.area !== "admin")) { notify("Apenas Host ou Administrador pode editar mods."); return; }
     const mod = state.mods.find(item => item.id === id);
     if (!mod) { notify("Esse mod não está mais no catálogo. Atualize a lista."); return; }
     const overlay = document.createElement("div");
@@ -469,7 +470,7 @@
     if (!kinds.includes(currentKind)) kinds.unshift(currentKind);
     const kindOptions = kinds.map(value => '<option value="' + escapeHtml(value) + '">' + escapeHtml(value) + '</option>').join("");
     overlay.innerHTML = '<section style="width:min(100%,560px);max-height:92vh;overflow:auto;padding:24px;border:1px solid #31516e;border-radius:18px;background:linear-gradient(145deg,#142b48,#0b1728);box-shadow:0 25px 80px #0009;color:#edf4ff">' +
-      '<p style="margin:0 0 7px;color:#66dff3;font-size:10px;font-weight:800;letter-spacing:2px">PAINEL DO HOST</p>' +
+      '<p style="margin:0 0 7px;color:#66dff3;font-size:10px;font-weight:800;letter-spacing:2px">PAINEL ${userRole === "host" ? "DO HOST" : "DO ADMINISTRADOR"}</p>' +
       '<h2 style="margin:0 0 6px;font-size:24px">Editar publicação</h2><p style="margin:0 0 18px;color:#aabbd0;font-size:13px">Altere as informações que aparecem no catálogo.</p>' +
       '<form id="mod-editor-form" class="form-grid">' +
       '<div class="field"><label for="edit-mod-name">Nome do mod</label><input id="edit-mod-name" maxlength="70" required></div>' +
