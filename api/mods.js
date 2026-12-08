@@ -52,11 +52,17 @@ module.exports = async (req, res) => {
       return true;
     });
 
-    const mods = uniqueItems.map(({ id, name, detail, version, kind, fileName, platforms, required, size, createdAt }) => ({
-      id, name, detail, version, kind, fileName, required: required === true,
-      platforms: Array.isArray(platforms) && platforms.length ? platforms.filter(value => ["android","windows"].includes(value)) : ["android"],
-      size, createdAt
-    }));
+    const mods = uniqueItems.map(record => {
+      const { id, name, detail, version, kind, fileName, platforms, required, size, createdAt } = record;
+      const savedPlatforms = Array.isArray(platforms) ? platforms.filter(value => ["android","windows"].includes(value)) : [];
+      // Legacy publications are considered compatible with both platforms.
+      // An explicit Host/Admin edit is preserved afterwards.
+      const effectivePlatforms = record.platformsExplicitlySet === true && savedPlatforms.length
+        ? savedPlatforms
+        : ["android","windows"];
+      return { id, name, detail, version, kind, fileName, required: required === true,
+        platforms: effectivePlatforms, size, createdAt };
+    });
 
     return res.status(200).json({ mods, warnings: failed });
   } catch (error) {
