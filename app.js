@@ -4,7 +4,7 @@
   if (window.SunDashDesktop) {
     document.documentElement.classList.add("desktop-app");
     const desktopVersionLabel = document.querySelector("#sundash-version-label");
-    if (desktopVersionLabel) desktopVersionLabel.textContent = "v1.0.10 · Feito por Dash";
+    if (desktopVersionLabel) desktopVersionLabel.textContent = "v1.0.11 · Feito por Dash";
   }
   const guestTabs = window.SunDashNative || window.SunDashDesktop ? ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"] : ["Início", "Download", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
@@ -413,7 +413,7 @@
     const desktop = !!window.SunDashDesktop;
     const canStop = !!(window.SunDashDesktop || window.SunDashNative);
     const intro = desktop ? "O SunDash detecta a instalação do Among Us na Steam, Epic Games ou Xbox / Microsoft Store." : "Confira os mods selecionados e abra o Among Us instalado neste dispositivo.";
-    const status = desktop ? "Use Configurações para detectar a loja, escolher a instalação e verificar o BepInEx Windows." : "O SunDash prepara o FusionCore e instala os plugins selecionados antes de iniciar o jogo. Se o loader falhar, o launcher tentará abrir o Among Us oficial sem mods.";
+    const status = desktop ? "Use Perfil para detectar o jogo, escolher a origem preferida e verificar o BepInEx Windows." : "O SunDash prepara o FusionCore e instala os plugins selecionados antes de iniciar o jogo. Se o loader falhar, o launcher tentará abrir o Among Us oficial sem mods.";
     const compatibility = desktop ? "O PC precisa de BepInEx IL2CPP x64 e plugins .NET compatíveis com a versão Windows do jogo. Os mods Android ARM64 não funcionam no Windows; o pacote BepInEx enviado será integrado para instalação automática." : "Somente plugins compatíveis com Android ARM64, Unity IL2CPP, FusionCore/BepInEx e a versão instalada do jogo podem funcionar. DLLs de Windows não são automaticamente compatíveis.";
     return `<section class="hero play-hero"><p class="eyebrow">CENTRAL DE JOGO</p><h2>Pronto para jogar?</h2><p>${intro}</p><div class="hero-actions"><button class="button-primary" id="launch-among-us" type="button">▶ Abrir Among Us</button>${canStop ? '<button class="button-secondary" id="stop-among-us" type="button">■ Parar</button>' : ""}<button class="button-secondary" data-go="Mods" type="button">Gerenciar mods</button></div><p id="launch-status" class="form-note" style="margin-top:14px">${status}</p><p class="form-note">${compatibility}</p></section><section class="panel"><h3>Mods ativados · ${active.length}</h3>${list(active,true)}</section><section class="panel"><h3>Mods desativados</h3>${list(inactive,false)}</section>`;
   }
