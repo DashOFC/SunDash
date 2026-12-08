@@ -335,3 +335,18 @@ html.desktop-app::-webkit-scrollbar,html.desktop-app body::-webkit-scrollbar,htm
 #content.role-panel-enter{animation:sundashRolePanelEnter .42s cubic-bezier(.2,.78,.2,1) both;will-change:opacity,transform}
 @keyframes sundashRolePanelEnter{from{opacity:0;transform:translateY(13px) scale(.992);filter:blur(2px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
 @media(prefers-reduced-motion:reduce){#content.role-panel-enter{animation:none}}
+
+
+/* Modal central para impedir publicação por administradores. Fecha somente em Entendido. */
+.publish-permission-overlay{position:fixed;inset:0;z-index:16000;display:grid;place-items:center;padding:20px;background:rgba(3,8,18,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:1;transition:opacity .15s ease}
+.publish-permission-overlay.closing{opacity:0}
+.publish-permission-card{width:min(100%,420px);box-sizing:border-box;padding:29px 25px 24px;border:1px solid rgba(91,211,238,.4);border-radius:23px;background:linear-gradient(150deg,#172e49 0%,#0b1527 100%);color:#edf6ff;box-shadow:0 26px 85px rgba(0,0,0,.58),inset 0 1px rgba(255,255,255,.05);text-align:center}
+.publish-permission-icon{width:48px;height:48px;display:grid;place-items:center;margin:0 auto 14px;border:1px solid rgba(255,190,91,.4);border-radius:16px;background:rgba(255,190,91,.12);color:#ffd083;font-size:25px;font-weight:900}
+.publish-permission-kicker{margin:0 0 8px;color:#65dced;font-size:9px;font-weight:900;letter-spacing:2px}
+.publish-permission-card h2{margin:0 0 11px;color:#f2f7ff;font-size:22px;line-height:1.25}
+.publish-permission-message{margin:0;color:#b7c9dc;font-size:14px;line-height:1.65}
+.publish-permission-accept{width:100%;min-height:46px;margin-top:23px;border:1px solid rgba(91,211,238,.55);border-radius:12px;background:linear-gradient(110deg,#55d9e9,#3ba7df);color:#082238;font:800 14px 'DM Sans',sans-serif;cursor:pointer}
+.publish-permission-accept:focus-visible{outline:2px solid #65dced;outline-offset:3px}
+:root[data-theme="light"] .publish-permission-card{border-color:#c6d8e8;background:linear-gradient(150deg,#fff,#edf4fa);color:#17243a;box-shadow:0 24px 70px rgba(30,55,80,.24)}
+:root[data-theme="light"] .publish-permission-card h2{color:#17243a}
+:root[data-theme="light"] .publish-permission-message{color:#53677f}

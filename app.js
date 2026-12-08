@@ -21,6 +21,7 @@
   if (localStorage.getItem("sundash-account-deferred") === "1") localStorage.removeItem("sundash-account-deferred");
   let adminAuthenticated = false;
   let userRole = "guest";
+  let adminIdentity = null;
   let pendingSharedUrl = "";
   let desktopUpdateStatus = "O SunDash verifica atualizações automaticamente ao abrir.";
   function showDashKoreLaunching() {
@@ -453,7 +454,31 @@
     return `<section class="panel profile-panel"><p class="eyebrow">CONTA E IDENTIDADE</p><h3>Perfil</h3><p>Gerencie aqui tudo que está relacionado à sua conta, Google Play Games e vinculação do Among Us.</p><div class="settings-row"><div><strong>Conta Google Play Games</strong><small>Confira o perfil Google ativo no Android e as opções de login automático disponíveis no aplicativo oficial.</small><span class="tag" style="display:inline-flex;margin-top:9px">CONTA DO ANDROID</span></div><button class="button-primary" id="profile-open-play-games" type="button">Abrir Google Play Games</button></div><div class="settings-row"><div><strong>Vinculação de contas Among Us</strong><small>Use o Account Management oficial da Innersloth para unir contas de plataformas e sincronizar progresso.</small><span class="tag" style="display:inline-flex;margin-top:9px">${statusLabel}</span><small>${statusHelp}</small></div><button class="button-secondary" id="profile-connect-account" type="button">Abrir Innersloth</button></div><p class="form-note">O SunDash não armazena sua senha, não transfere a sessão do Google Play Games e não consegue confirmar sozinho o login interno do Among Us. A autenticação é concluída pela Innersloth e pela plataforma do Android.</p></section>`;
   }
   function hostOverview() {
-    return `<section class="hero"><p class="eyebrow">PAINEL DO HOST</p><h2>Olá, Host <span class="cyan">☀</span></h2><p>Gerencie as publicações e acompanhe as ideias enviadas pela comunidade SunDash.</p><div class="hero-actions"><button class="button-primary" data-go="Publicar mod">＋ Publicar um mod</button><button class="button-secondary" data-go="Gerenciar mods">Gerenciar mods</button><button class="button-secondary" data-go="Sugestões">Ver sugestões</button></div></section><div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões recebidas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">↗</span><strong>0</strong><span>Solicitações pendentes</span></article></div><section class="panel"><h3>Área de gerenciamento</h3><p>Use o menu para publicar, remover mods ou revisar as sugestões da comunidade.</p></section>`;
+    const isHostPanel = userRole === "host";
+    const identityName = adminIdentity === "minelucas" ? "MineLucas" : "VolkmannGG";
+    const greeting = isHostPanel ? "Olá, Host" : \`Olá, Admin \${identityName}\`;
+    const eyebrow = isHostPanel ? "PAINEL DO HOST" : "PAINEL DO ADMINISTRADOR";
+    return \`<section class="hero"><p class="eyebrow">\${eyebrow}</p><h2>\${greeting} <span class="cyan">☀</span></h2><p>Gerencie as publicações e acompanhe as ideias enviadas pela comunidade SunDash.</p><div class="hero-actions"><button class="button-primary" data-go="Publicar mod">＋ Publicar um mod</button><button class="button-secondary" data-go="Gerenciar mods">Gerenciar mods</button><button class="button-secondary" data-go="Sugestões">Ver sugestões</button></div></section><div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>\${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>\${state.suggestions.length}</strong><span>Sugestões recebidas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">↗</span><strong>0</strong><span>Solicitações pendentes</span></article></div><section class="panel"><h3>Área de gerenciamento</h3><p>\${isHostPanel ? "Use o menu para publicar, remover mods ou revisar as sugestões da comunidade." : "Use o menu para gerenciar mods e revisar as sugestões da comunidade."}</p></section>\`;
+  }
+  function showPublishPermissionDialog() {
+    if (document.getElementById("publish-permission-overlay")) return;
+    const overlay = document.createElement("div");
+    overlay.id = "publish-permission-overlay";
+    overlay.className = "publish-permission-overlay";
+    overlay.innerHTML = \`<section class="publish-permission-card" role="dialog" aria-modal="true" aria-labelledby="publish-permission-title">
+      <div class="publish-permission-icon">!</div>
+      <p class="publish-permission-kicker">SUNDASH · PERMISSÃO</p>
+      <h2 id="publish-permission-title">Ação não permitida</h2>
+      <p class="publish-permission-message">Você não tem permissão para adicionar mods. Se tiver alguma sugestão de mod, por favor, fale na área de Sugestões.</p>
+      <button type="button" class="publish-permission-accept">Entendido</button>
+    </section>\`;
+    document.body.appendChild(overlay);
+    const close = () => {
+      overlay.classList.add("closing");
+      setTimeout(() => overlay.remove(), 150);
+    };
+    overlay.querySelector(".publish-permission-accept").addEventListener("click", close);
+    overlay.querySelector(".publish-permission-accept").focus();
   }
   function publish() {
     return `<section class="panel"><h3>Publicar novo mod</h3><p>Publique somente plugins em DLL direta compatíveis com Android ARM64, IL2CPP e a versão do jogo. Somente o Host pode publicar.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: EHR — Mod de funções"></div><div class="field"><label for="mod-kind">Tipo de mod</label><select id="mod-kind" required><option value="Mod de funções (EHR)">Mod de funções (EHR)</option><option value="DLL / Plugin">DLL / Plugin</option><option value="Pacote de funções">Pacote de funções</option><option value="Configuração">Configuração</option></select></div><div class="field"><label for="mod-platforms">Plataformas compatíveis</label><select id="mod-platforms"><option value="android">Android</option><option value="windows">PC (Windows)</option><option value="both">Android e PC</option></select></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva as funções e compatibilidade do mod..."></textarea></div><div class="field"><label for="mod-file">Arquivo do mod</label><input id="mod-file" type="file" accept=".dll,.zip,application/zip,application/x-zip-compressed,application/octet-stream,application/x-msdownload,application/vnd.microsoft.portable-executable" required><small>Formatos aceitos: DLL de plugin ou pacote ZIP · Até 100 MB</small></div><label class="list-item" style="display:flex;gap:10px;align-items:flex-start;padding:12px"><input id="mod-required" type="checkbox" style="margin-top:3px"><span><strong>Não permitir desativar este mod</strong><small style="display:block">O mod será ativado automaticamente para usuários com plataforma compatível e não poderá ser desativado.</small></span></label><button class="button-primary" type="submit">Escolher e publicar mod</button><span id="upload-status" class="form-note">O seletor abrirá os arquivos deste dispositivo. O envio será feito para o armazenamento do SunDash.</span><p class="form-note">Arquivos DLL compatíveis podem ser instalados pelo loader. ZIP será aceito e publicado no catálogo como pacote para download; o loader atual ainda não extrai nem instala ZIP automaticamente.</p></form></section>`;
@@ -645,7 +670,11 @@
     title.textContent = state.tab;
     const views = state.area === "guest" ? {"Início":home,"Download":downloads,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : (isHost ? {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Sugestões":hostSuggestions,"Solicitações":requests});
     content.innerHTML = (views[state.tab] || home)();
-    content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.go === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; } setTab(btn.dataset.go); }));
+    content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => {
+      if (btn.dataset.go === "Publicar mod" && inAdminPanel && !isHost) { showPublishPermissionDialog(); return; }
+      if (btn.dataset.go === "Jogar" && state.updateRequired) { showUpdateRequired(); notify("A atualização é obrigatória para jogar."); return; }
+      setTab(btn.dataset.go);
+    }));
     const refreshDesktopProfile = $("#profile-refresh-game");
     if (refreshDesktopProfile) refreshDesktopProfile.addEventListener("click", refreshDesktopProfileDetection);
     const connectAccount = $("#profile-connect-account");
@@ -1049,6 +1078,7 @@
       if (!response.ok) throw new Error("Senha incorreta");
       adminAuthenticated = true;
       userRole = role;
+      if (role === "admin") adminIdentity = identity || adminIdentity || "volkmann";
       document.querySelectorAll('[data-area="guest"]').forEach(button => { button.disabled = role === "admin"; button.setAttribute("aria-disabled", String(role === "admin")); });
       state.area = role;
       state.tab = "Visão geral";
@@ -1084,6 +1114,7 @@
     } finally {
       adminAuthenticated = false;
       userRole = "guest";
+      adminIdentity = null;
       document.querySelectorAll('[data-area="guest"]').forEach(button => { button.disabled = false; button.setAttribute("aria-disabled", "false"); });
       state.area = "guest";
       state.tab = "Início";
