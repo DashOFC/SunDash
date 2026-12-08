@@ -341,10 +341,10 @@ class GameManager {
     for (const mod of selected) {
       const id = String(mod.id || ""), fileName = String(mod.fileName || "");
       if (!/^[a-f0-9-]{36}$/i.test(id)) throw new Error("Um mod selecionado tem identificador inválido.");
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\\.(dll|zip)$/i.test(fileName) || fileName.includes("..")) throw new Error("O nome de um arquivo de mod é inválido.");
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.(dll|zip)$/i.test(fileName) || fileName.includes("..")) throw new Error("O nome de um arquivo de mod é inválido.");
       if (ids.has(id)) continue;
-      const isZip = /\\.zip$/i.test(fileName);
-      const installName = isZip ? fileName.replace(/\\.zip$/i, "") : fileName;
+      const isZip = /\.zip$/i.test(fileName);
+      const installName = isZip ? fileName.replace(/\.zip$/i, "") : fileName;
       if (names.has(installName.toLowerCase())) throw new Error("Dois mods usam o mesmo nome de instalação.");
       ids.add(id); names.add(installName.toLowerCase()); normalized.push({ id, fileName, isZip, installName });
     }
@@ -377,7 +377,7 @@ class GameManager {
         for (const file of files) {
           totalBytes += (await fsp.stat(file.absolute)).size;
           if (totalBytes > 500 * 1024 * 1024) throw new Error("O conteúdo extraído de " + mod.fileName + " excede 500 MB.");
-          if (/\\.dll$/i.test(file.relative)) {
+          if (/\.dll$/i.test(file.relative)) {
             const dll = await fsp.readFile(file.absolute);
             getManagedAssemblyInfo(dll);
             dllCount++;
@@ -392,8 +392,8 @@ class GameManager {
         }
       }
       for (const oldName of oldNames) {
-        if (names.has(String(oldName).replace(/\\.zip$/i, "").toLowerCase())) continue;
-        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}(?:\\.dll)?$/i.test(oldName)) continue;
+        if (names.has(String(oldName).replace(/\.zip$/i, "").toLowerCase())) continue;
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,115}(?:\.dll)?$/i.test(oldName)) continue;
         await fsp.rm(path.join(pluginRoot, oldName), { recursive: true, force: true });
       }
       for (const mod of normalized) {
