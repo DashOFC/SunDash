@@ -4,7 +4,7 @@
   if (window.SunDashDesktop) {
     document.documentElement.classList.add("desktop-app");
     const desktopVersionLabel = document.querySelector("#sundash-version-label");
-    if (desktopVersionLabel) desktopVersionLabel.textContent = "v1.0.8 · Feito por Dash";
+    if (desktopVersionLabel) desktopVersionLabel.textContent = "v1.0.9 · Feito por Dash";
   }
   const guestTabs = window.SunDashNative || window.SunDashDesktop ? ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"] : ["Início", "Download", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
@@ -342,7 +342,7 @@
   function home() {
     return `<section class="hero"><p class="eyebrow">SUA COMUNIDADE, SEU ESPAÇO</p><h2>Bem-vindo ao <span class="cyan">SunDash</span> ☀</h2><p>Um espaço para descobrir novidades, acompanhar mods e compartilhar ideias com a comunidade. O projeto está começando — fique por perto!</p><div class="hero-actions"><button class="button-primary" data-go="Mods">Explorar mods <span aria-hidden="true">→</span></button><button class="button-secondary" data-go="Sugestões">Enviar sugestão</button><button class="button-primary site-download-cta" data-go="Download" type="button">⬇ Download</button></div></section>
     <div class="section-heading"><div><h2>Seu painel</h2><p>Um resumo rápido da comunidade SunDash.</p></div></div>
-    <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong id="sundash-version">1.3.4</strong><span>Versão do SunDash</span></article></div>
+    <div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões enviadas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">☀</span><strong id="sundash-version">${window.SunDashDesktop ? "1.0.9" : "1.3.4"}</strong><span>Versão do SunDash</span></article></div>
     <section class="panel"><h3>Novidades</h3><p>Estamos preparando o espaço para receber os primeiros mods e ideias da comunidade. Use a aba <b>Mods</b> para acompanhar as publicações e <b>Sugestões</b> para mandar sua ideia.</p></section>`;
   }
   function isModActive(id) { return state.activeMods.includes(id); }
@@ -352,6 +352,8 @@
     return platforms.length === 0 || platforms.includes("android");
   }
   function toggleMod(id) {
+    const mod = state.mods.find(item => item.id === id);
+    if (mod && mod.required === true) { notify("Este mod foi marcado como obrigatório pelo Host/Admin e não pode ser desativado."); return; }
     state.activeMods = isModActive(id) ? state.activeMods.filter(value => value !== id) : [...state.activeMods, id];
     localStorage.setItem("sundash-active-mods", JSON.stringify(state.activeMods));
     render();
@@ -364,7 +366,7 @@
     if (state.modsLoading && !state.modsLoaded) return header + `<div class="empty-state"><div class="empty-icon">◌</div><h3>Carregando biblioteca…</h3><p>Buscando os mods publicados no catálogo SunDash.</p></div>`;
     if (state.modsError && !state.modsLoaded) return header + `<div class="empty-state"><div class="empty-icon">!</div><h3>Não foi possível carregar os mods</h3><p>${escapeHtml(state.modsError)}</p></div>`;
     if (!state.mods.length) return header + `<div class="empty-state"><div class="empty-icon">✦</div><h3>Nenhum mod publicado ainda</h3><p>A biblioteca carregou, mas ainda não encontrou publicações. Quando o Host publicar um mod, ele aparecerá aqui.</p></div>`;
-    return header + `<div class="grid">${state.mods.map(m => { const active=isModActive(m.id); const androidCompatible=isModCompatibleWithCurrentPlatform(m); const isDll=/\.dll$/i.test(String(m.fileName || "")); const compatible=isDll && androidCompatible; return `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span><h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Pacote do mod")}</small><button class="${!compatible ? "button-secondary" : active ? "button-secondary" : "button-primary"} mod-toggle" type="button" data-mod-toggle="${escapeHtml(m.id)}" ${compatible ? "" : "disabled"}>${!isDll ? "Não suportado pelo loader" : !androidCompatible ? "Somente PC / outra plataforma" : active ? "✓ Ativado · Desativar" : "Ativar mod"}</button><small class="form-note mod-state-note">${!isDll ? "Este arquivo não é uma DLL direta. Publique um plugin .dll compatível." : !androidCompatible ? "Este mod não foi publicado como compatível com Android." : active ? "Selecionado na aba Jogar" : "Ainda não selecionado"}</small></article>`; }).join("")}</div>${state.modsWarning ? `<p class="form-note">${state.modsWarning} registro(s) do catálogo foram ignorados porque os metadados estão inválidos.</p>` : ""}<p class="form-note" style="margin-top:16px">A seleção fica salva neste dispositivo. A extensão .dll, sozinha, não garante compatibilidade: o plugin precisa ser compilado para Android ARM64, IL2CPP, FusionCore/BepInEx e a versão instalada do Among Us.</p>`;
+    return header + `<div class="grid">${state.mods.map(m => { const active=isModActive(m.id); const androidCompatible=isModCompatibleWithCurrentPlatform(m); const isDll=/\.dll$/i.test(String(m.fileName || "")); const compatible=isDll && androidCompatible; return `<article class="mod-card"><span class="tag">${escapeHtml(m.kind || "MOD")} · VERSÃO ${escapeHtml(m.version || "—")}</span>${m.required === true ? '<span class="tag" style="margin-left:6px">OBRIGATÓRIO</span>' : ""}<h3 style="margin-top:12px">${escapeHtml(m.name)}</h3><p>${escapeHtml(m.detail)}</p><small class="mod-file-name">${escapeHtml(m.fileName || "Pacote do mod")}</small><button class="${!compatible || m.required === true ? "button-secondary" : active ? "button-secondary" : "button-primary"} mod-toggle" type="button" data-mod-toggle="${escapeHtml(m.id)}" ${compatible && m.required !== true ? "" : "disabled"}>${!isDll ? "Não suportado pelo loader" : !androidCompatible ? "Somente PC / outra plataforma" : m.required === true ? "✓ Obrigatório · Ativado" : active ? "✓ Ativado · Desativar" : "Ativar mod"}</button><small class="form-note mod-state-note">${!isDll ? "Este arquivo não é uma DLL direta. Publique um plugin .dll compatível." : !androidCompatible ? "Este mod não foi publicado como compatível com Android." : m.required === true ? "Marcado como obrigatório: ativado automaticamente e sem opção de desativar." : active ? "Selecionado na aba Jogar" : "Ainda não selecionado"}</small></article>`; }).join("")}</div>${state.modsWarning ? `<p class="form-note">${state.modsWarning} registro(s) do catálogo foram ignorados porque os metadados estão inválidos.</p>` : ""}<p class="form-note" style="margin-top:16px">A seleção fica salva neste dispositivo. A extensão .dll, sozinha, não garante compatibilidade: o plugin precisa ser compilado para Android ARM64, IL2CPP, FusionCore/BepInEx e a versão instalada do Among Us.</p>`;
   }
   function play() {
     const active=state.mods.filter(m=>isModActive(m.id)), inactive=state.mods.filter(m=>!isModActive(m.id));
@@ -391,7 +393,8 @@
       state.mods = data.mods.filter(mod => mod && typeof mod.id === "string" && typeof mod.name === "string");
       state.modsWarning = Number(data.warnings || 0);
       const installableIds = new Set(state.mods.filter(mod => /\.dll$/i.test(String(mod.fileName || "")) && isModCompatibleWithCurrentPlatform(mod)).map(mod => mod.id));
-      state.activeMods = state.activeMods.filter(id => installableIds.has(id));
+      const requiredIds = state.mods.filter(mod => mod.required === true && installableIds.has(mod.id)).map(mod => mod.id);
+      state.activeMods = [...new Set([...state.activeMods.filter(id => installableIds.has(id)), ...requiredIds])];
       localStorage.setItem("sundash-active-mods", JSON.stringify(state.activeMods));
       state.modsLoaded = true;
     } catch(error) {
@@ -452,7 +455,7 @@
     return `<section class="hero"><p class="eyebrow">PAINEL DO HOST</p><h2>Olá, Host <span class="cyan">☀</span></h2><p>Gerencie as publicações e acompanhe as ideias enviadas pela comunidade SunDash.</p><div class="hero-actions"><button class="button-primary" data-go="Publicar mod">＋ Publicar um mod</button><button class="button-secondary" data-go="Gerenciar mods">Gerenciar mods</button><button class="button-secondary" data-go="Sugestões">Ver sugestões</button></div></section><div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões recebidas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">↗</span><strong>0</strong><span>Solicitações pendentes</span></article></div><section class="panel"><h3>Área de gerenciamento</h3><p>Use o menu para publicar, remover mods ou revisar as sugestões da comunidade.</p></section>`;
   }
   function publish() {
-    return `<section class="panel"><h3>Publicar novo mod</h3><p>Publique somente plugins em DLL direta compatíveis com Android ARM64, IL2CPP e a versão do jogo. Somente o Host pode publicar.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: EHR — Mod de funções"></div><div class="field"><label for="mod-kind">Tipo de mod</label><select id="mod-kind" required><option value="Mod de funções (EHR)">Mod de funções (EHR)</option><option value="DLL / Plugin">DLL / Plugin</option><option value="Pacote de funções">Pacote de funções</option><option value="Configuração">Configuração</option></select></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva as funções e compatibilidade do mod..."></textarea></div><div class="field"><label for="mod-file">Arquivo do mod</label><input id="mod-file" type="file" accept=".dll,application/octet-stream,application/x-msdownload,application/vnd.microsoft.portable-executable" required><small>Formato aceito: DLL de plugin · Até 100 MB</small></div><button class="button-primary" type="submit">Escolher e publicar mod</button><span id="upload-status" class="form-note">O seletor abrirá os arquivos deste dispositivo. O envio será feito para o armazenamento do SunDash.</span><p class="form-note">A DLL será instalada em BepInEx/plugins antes de abrir o jogo. A cópia do arquivo não garante compatibilidade nem execução do plugin.</p></form></section>`;
+    return `<section class="panel"><h3>Publicar novo mod</h3><p>Publique somente plugins em DLL direta compatíveis com Android ARM64, IL2CPP e a versão do jogo. Somente o Host pode publicar.</p><form id="mod-form" class="form-grid" style="margin-top:18px"><div class="field"><label for="mod-name">Nome do mod</label><input id="mod-name" maxlength="70" required placeholder="Ex.: EHR — Mod de funções"></div><div class="field"><label for="mod-kind">Tipo de mod</label><select id="mod-kind" required><option value="Mod de funções (EHR)">Mod de funções (EHR)</option><option value="DLL / Plugin">DLL / Plugin</option><option value="Pacote de funções">Pacote de funções</option><option value="Configuração">Configuração</option></select></div><div class="field"><label for="mod-version">Versão</label><input id="mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div><div class="field"><label for="mod-detail">Descrição</label><textarea id="mod-detail" maxlength="400" required placeholder="Descreva as funções e compatibilidade do mod..."></textarea></div><div class="field"><label for="mod-file">Arquivo do mod</label><input id="mod-file" type="file" accept=".dll,application/octet-stream,application/x-msdownload,application/vnd.microsoft.portable-executable" required><small>Formato aceito: DLL de plugin · Até 100 MB</small></div><label class="list-item" style="display:flex;gap:10px;align-items:flex-start;padding:12px"><input id="mod-required" type="checkbox" style="margin-top:3px"><span><strong>Não permitir desativar este mod</strong><small style="display:block">O mod será ativado automaticamente para usuários com plataforma compatível e não poderá ser desativado.</small></span></label><button class="button-primary" type="submit">Escolher e publicar mod</button><span id="upload-status" class="form-note">O seletor abrirá os arquivos deste dispositivo. O envio será feito para o armazenamento do SunDash.</span><p class="form-note">A DLL será instalada em BepInEx/plugins antes de abrir o jogo. A cópia do arquivo não garante compatibilidade nem execução do plugin.</p></form></section>`;
   }
   function openModEditor(id) {
     if (!adminAuthenticated || state.area !== "host") { notify("Apenas o Host pode editar mods."); return; }
@@ -472,7 +475,7 @@
       '<div class="field"><label for="edit-mod-name">Nome do mod</label><input id="edit-mod-name" maxlength="70" required></div>' +
       '<div class="field"><label for="edit-mod-kind">Tipo de mod</label><select id="edit-mod-kind" required>' + kindOptions + '</select></div>' +
       '<div class="field"><label for="edit-mod-version">Versão</label><input id="edit-mod-version" maxlength="20" placeholder="Ex.: 1.0.0"></div>' +
-      '<div class="field"><label for="edit-mod-detail">Descrição</label><textarea id="edit-mod-detail" maxlength="400" required rows="4"></textarea></div>' +
+      '<div class="field"><label for="edit-mod-detail">Descrição</label><textarea id="edit-mod-detail" maxlength="400" required rows="4"></textarea></div><label class="list-item" style="display:flex;gap:10px;align-items:flex-start;padding:12px"><input id="edit-mod-required" type="checkbox" style="margin-top:3px"><span><strong>Não permitir desativar este mod</strong><small style="display:block">O mod será ativado automaticamente para usuários com plataforma compatível e não poderá ser desativado.</small></span></label>' +
       '<div class="list-item" style="padding:11px"><small>Arquivo DLL atual</small><strong style="overflow-wrap:anywhere">' + escapeHtml(mod.fileName || "Arquivo não identificado") + '</strong><small>O arquivo não será substituído; esta edição altera nome, tipo, versão e descrição.</small></div>' +
       '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px"><button class="button-secondary" id="cancel-mod-edit" type="button">Cancelar</button><button class="button-primary" id="save-mod-edit" type="submit">Salvar alterações</button></div>' +
       '<p id="mod-edit-status" class="form-note" role="status" style="min-height:18px;margin:0"></p></form></section>';
@@ -482,6 +485,7 @@
     overlay.querySelector("#edit-mod-kind").value = currentKind;
     overlay.querySelector("#edit-mod-version").value = mod.version === "—" ? "" : (mod.version || "");
     overlay.querySelector("#edit-mod-detail").value = mod.detail || "";
+    overlay.querySelector("#edit-mod-required").checked = mod.required === true;
     const close = () => overlay.remove();
     overlay.querySelector("#cancel-mod-edit").addEventListener("click", close);
     overlay.addEventListener("click", event => { if (event.target === overlay) close(); });
@@ -491,6 +495,7 @@
       const kind = overlay.querySelector("#edit-mod-kind").value;
       const version = overlay.querySelector("#edit-mod-version").value.trim();
       const detail = overlay.querySelector("#edit-mod-detail").value.trim();
+      const required = overlay.querySelector("#edit-mod-required").checked;
       const status = overlay.querySelector("#mod-edit-status");
       const submit = overlay.querySelector("#save-mod-edit");
       if (name.length < 2 || detail.length < 3) { status.textContent = "Confira o nome e a descrição antes de salvar."; return; }
@@ -502,7 +507,7 @@
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id, name, kind, version, detail })
+          body: JSON.stringify({ id, name, kind, version, detail, required })
         });
         const responseText = await response.text();
         let data;
