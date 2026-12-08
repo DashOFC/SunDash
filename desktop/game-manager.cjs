@@ -310,17 +310,28 @@ class GameManager {
     await fsp.rm(work, { recursive: true, force: true }); await fsp.mkdir(stage, { recursive: true });
     try {
       await extract(cached.file, { dir: stage });
-      const files = await walkFiles(stage), conflicts = [];
-      for (const file of files) if (fs.existsSync(path.join(game.root, file.relative))) conflicts.push(file.relative);
-      if (conflicts.length) throw new Error("Já existem arquivos do loader nesta instalação (" + conflicts.slice(0, 4).join(", ") + "). Não sobrescrevi arquivos existentes.");
+      const files = await walkFiles(stage);
+      let copied = 0, preserved = 0;
       for (const file of files) {
         const target = path.join(game.root, file.relative);
         await fsp.mkdir(path.dirname(target), { recursive: true });
-        await fsp.copyFile(file.absolute, target, fs.constants.COPYFILE_EXCL);
+        if (fs.existsSync(target)) {
+          // Preserve arquivos que já existem (incluindo configurações e plugins).
+          // Isso permite completar uma instalação parcial sem apagar mods do usuário.
+          preserved++;
+          continue;
+        }
+        try {
+          await fsp.copyFile(file.absolute, target, fs.constants.COPYFILE_EXCL);
+          copied++;
+        } catch (error) {
+          if (error && error.code === "EEXIST") preserved++;
+          else throw error;
+        }
       }
       const verified = this.getLoaderStatusFor(game);
-      if (!verified.ready) throw new Error("A instalação terminou, mas a verificação do BepInEx não confirmou todos os componentes.");
-      return { status: "installed", message: "BepInEx IL2CPP x64 instalado e verificado. O primeiro início do jogo poderá demorar enquanto o BepInEx gera os arquivos iniciais.", components: verified.components };
+      if (!verified.ready) throw new Error("Não foi possível completar o BepInEx nesta instalação. Alguns arquivos existentes podem estar incompletos; confira o diagnóstico do jogo.");
+      return { status: "installed", message: "BepInEx IL2CPP x64 verificado. " + copied + " arquivo(s) instalado(s) e " + preserved + " arquivo(s) existente(s) preservado(s). O primeiro início pode demorar enquanto o loader prepara os arquivos.", components: verified.components };
     } finally { await fsp.rm(work, { recursive: true, force: true }).catch(() => {}); }
   }
   async installSelectedMods(game, payload) {
