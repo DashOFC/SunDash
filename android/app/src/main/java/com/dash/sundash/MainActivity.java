@@ -3,7 +3,6 @@ package com.dash.sundash;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
-import android.app.ProgressDialog;
 import android.os.Bundle;
 import android.os.Build;
 import android.provider.Settings;
@@ -26,6 +25,8 @@ import org.json.JSONObject;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.graphics.Color;
 
 public class MainActivity extends Activity {
@@ -174,10 +175,10 @@ public class MainActivity extends Activity {
         requiredVersion = latestVersion;
         requiredApkUrl = apkUrl;
         AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle("Atualização obrigatória")
-            .setMessage("O SunDash " + latestVersion + " é necessário para continuar.\\n\\nInstale a atualização para voltar a usar o launcher. Você não precisa desinstalar a versão atual.")
+            .setTitle("O SunDash precisa ser atualizado")
+            .setMessage("A versão " + latestVersion + " está disponível. Atualize o launcher para continuar. Seus dados não serão apagados.")
             .setCancelable(false)
-            .setPositiveButton("Baixar e instalar", (d, which) -> downloadAndInstallUpdate(requiredVersion, requiredApkUrl))
+            .setPositiveButton("Atualizar agora", (d, which) -> downloadAndInstallUpdate(requiredVersion, requiredApkUrl))
             .setNegativeButton("Fechar aplicativo", (d, which) -> finish())
             .create();
         dialog.setCanceledOnTouchOutside(false);
@@ -191,12 +192,43 @@ public class MainActivity extends Activity {
             android.widget.Toast.makeText(this, "O endereço da atualização não é confiável.", android.widget.Toast.LENGTH_LONG).show();
             return;
         }
-        ProgressDialog progress = new ProgressDialog(this);
-        progress.setTitle("Atualizando SunDash");
-        progress.setMessage("Baixando a nova versão...");
-        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
-        progress.setIndeterminate(true);
-        progress.setCancelable(false);
+        // Janela compacta dentro do launcher: o download acontece sem abrir uma tela cheia.
+        LinearLayout progressContent = new LinearLayout(this);
+        progressContent.setOrientation(LinearLayout.VERTICAL);
+        int horizontalPadding = (int) (24 * getResources().getDisplayMetrics().density);
+        int verticalPadding = (int) (12 * getResources().getDisplayMetrics().density);
+        progressContent.setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
+
+        TextView progressMessage = new TextView(this);
+        progressMessage.setText("Baixando a nova versão do SunDash...");
+        progressMessage.setTextColor(Color.rgb(220, 232, 245));
+        progressMessage.setTextSize(14);
+        progressContent.addView(progressMessage, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        ProgressBar progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setIndeterminate(true);
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, (int) (8 * getResources().getDisplayMetrics().density));
+        barParams.topMargin = (int) (18 * getResources().getDisplayMetrics().density);
+        progressContent.addView(progressBar, barParams);
+
+        TextView progressPercent = new TextView(this);
+        progressPercent.setText("Preparando download...");
+        progressPercent.setTextColor(Color.rgb(120, 220, 245));
+        progressPercent.setTextSize(12);
+        LinearLayout.LayoutParams percentParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        percentParams.topMargin = (int) (10 * getResources().getDisplayMetrics().density);
+        progressContent.addView(progressPercent, percentParams);
+
+        AlertDialog progress = new AlertDialog.Builder(this)
+            .setTitle("Atualizando SunDash")
+            .setView(progressContent)
+            .setCancelable(false)
+            .create();
+        progress.setCanceledOnTouchOutside(false);
         progress.show();
 
         new Thread(() -> {
@@ -220,8 +252,8 @@ public class MainActivity extends Activity {
                 }
                 int total = connection.getContentLength();
                 runOnUiThread(() -> {
-                    progress.setIndeterminate(total < 1);
-                    if (total > 0) progress.setMax(100);
+                    progressBar.setIndeterminate(total < 1);
+                    progressPercent.setText(total > 0 ? "Baixando atualização... 0%" : "Baixando atualização...");
                 });
                 long received = 0;
                 try (InputStream input = connection.getInputStream();
@@ -233,7 +265,10 @@ public class MainActivity extends Activity {
                         received += count;
                         if (total > 0) {
                             final int percent = (int) Math.min(100, (received * 100L) / total);
-                            runOnUiThread(() -> progress.setProgress(percent));
+                            runOnUiThread(() -> {
+                                progressBar.setProgress(percent);
+                                progressPercent.setText("Baixando atualização... " + percent + "%");
+                            });
                         }
                     }
                     output.flush();
