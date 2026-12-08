@@ -459,9 +459,14 @@ class GameManager {
       }
       if (cancelled()) return cancelled();
       let credits;
-      try { credits = await this.installBuiltinCreditPlugins(game); }
-      catch (error) {
-        credits = { message: "Os créditos fixos ainda não puderam ser instalados; o Among Us será iniciado normalmente. " };
+      try {
+        credits = await this.installBuiltinCreditPlugins(game);
+      } catch (error) {
+        return {
+          status: "builtin-credits-required",
+          source: game.source,
+          message: "Os créditos obrigatórios do SunDash não puderam ser instalados. O Among Us não será iniciado sem o plugin fixo de créditos. " + (error && error.message ? error.message : "Tente novamente quando a conexão estiver disponível.")
+        };
       }
       if (cancelled()) return cancelled();
       let launchMessage = credits.message;
@@ -472,8 +477,11 @@ class GameManager {
       } else launchMessage += " Iniciando Among Us sem mods opcionais.";
       return this.launchDetectedGame(game, launchMessage, true);
     }
-    if (selected.length) return { status: "protected", message: "Esta cópia do Among Us está em uma pasta protegida. O SunDash detectou o jogo, mas não pode instalar BepInEx ou plugins sem acesso de escrita." };
-    return this.launchDetectedGame(game, "Among Us será iniciado. Os créditos fixos não puderam ser instalados nesta pasta protegida.", false);
+    return {
+      status: "builtin-credits-required",
+      source: game.source,
+      message: "Esta instalação do Among Us está em uma pasta protegida ou sem permissão de escrita. O SunDash exige a instalação dos créditos fixos e não iniciará o jogo sem eles. Use uma instalação gravável ou conceda as permissões necessárias."
+    };
   }
   async openBepInExConsole(game) {
     if (process.platform !== "win32" || !game || !game.root) return;
