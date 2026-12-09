@@ -1326,6 +1326,8 @@
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify(userRole === "host" ? "Você está no painel do Host." : "Você está no painel do Administrador."); });
   $("#notification-bell")?.addEventListener("click", openNotifications);
   loadNotifications();
+  window.setInterval(() => { if (document.visibilityState === "visible") loadNotifications(); }, 45000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadNotifications(); });
   window.SunDashReceiveSharedUrl = (url) => {
     if (typeof url !== "string" || !url.trim()) return;
     let parsed;
