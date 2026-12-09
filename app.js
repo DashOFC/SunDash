@@ -1350,17 +1350,11 @@
         if (label) label.textContent = "v" + data.installedVersion + " · Feito por Dash";
       }
       const status = $("#desktop-update-status"); if (status) status.textContent = desktopUpdateStatus;
-      if (data && (data.state === "available" || data.state === "downloading" || data.state === "downloaded")) {
-        const previous = state.updateRequired && state.updateRequired.kind === "desktop-launcher" ? state.updateRequired : {};
-        state.updateRequired = {
-          kind: "desktop-launcher",
-          installed: "versão atual",
-          required: data.version || previous.required || "nova versão",
-          downloaded: data.state === "downloaded"
-        };
-        showUpdateRequired();
-        const action = document.querySelector("#required-update-action");
-        if (action && state.updateRequired.downloaded) action.textContent = "Reinicie o SunDash";
+      if (data && ["available", "downloading", "downloaded", "not-available", "error"].includes(data.state)) {
+        // Atualizações do PC são baixadas em segundo plano e instaladas ao fechar o launcher.
+        // Não transformar cada inicialização em um bloqueio obrigatório.
+        const status = $("#desktop-update-status");
+        if (status) status.textContent = desktopUpdateStatus;
       }
     });
   }
