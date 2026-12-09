@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const { requireRole, identity } = require("./_auth");
-const { put, list, get } = require("@vercel/blob");
+const { put, list, get, del } = require("@vercel/blob");
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -34,6 +34,23 @@ module.exports = async (req, res) => {
     }
   }
 
+  if (req.method === "DELETE") {
+    const role = requireRole(req, ["admin", "host"]);
+    if (!role) return res.status(403).json({ error: "Somente o Admin ou o Host pode apagar notificações." });
+    const id = String((req.body && req.body.id) || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Notificação inválida." });
+    try {
+      const pathname = "notifications/items/" + id + ".json";
+      const result = await list({ prefix: pathname, limit: 10, token });
+      const blob = (result.blobs || []).find(item => item.pathname === pathname);
+      if (!blob) return res.status(404).json({ error: "Essa notificação não existe mais." });
+      await del(blob.url, { token });
+      return res.status(200).json({ ok: true, id });
+    } catch (error) {
+      console.error("Could not delete SunDash notification", error);
+      return res.status(503).json({ error: "Não foi possível apagar a notificação agora." });
+    }
+  }
   if (req.method === "GET") {
     try {
       const result = await list({ prefix: "notifications/items/", limit: 1000, token });
@@ -52,6 +69,6 @@ module.exports = async (req, res) => {
     }
   }
 
-  res.setHeader("Allow", "GET, POST");
+  res.setHeader("Allow", "GET, POST, DELETE");
   return res.status(405).json({ error: "Method not allowed" });
 };
