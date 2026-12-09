@@ -6,6 +6,9 @@
     const desktopVersionLabel = document.querySelector("#sundash-version-label");
     if (desktopVersionLabel) desktopVersionLabel.textContent = "v1.0.11 · Feito por Dash";
   }
+  const isLauncherEnvironment = Boolean(window.SunDashNative || window.SunDashDesktop);
+  const notificationBell = $("#notification-bell");
+  if (notificationBell) notificationBell.hidden = !isLauncherEnvironment;
   const guestTabs = window.SunDashNative || window.SunDashDesktop ? ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"] : ["Início", "Download", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
   const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
   const icons = {"Início":"⌂","Download":"⬇","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦","Diagnósticos":"⌕"};
@@ -706,6 +709,7 @@
     bell.setAttribute("aria-label", unread ? "Notificações não lidas" : "Notificações");
   }
   async function loadNotifications() {
+    if (!isLauncherEnvironment) return;
     try {
       const response = await fetch("/api/notifications", { credentials:"same-origin", cache:"no-store" });
       const data = await response.json().catch(() => ({}));
@@ -718,6 +722,7 @@
     }
   }
   function openNotifications() {
+    if (!isLauncherEnvironment) return;
     notificationModalOpen = true;
     renderNotificationModal();
   }
@@ -738,7 +743,7 @@
       <header class="sundash-notifications-header"><div><p class="eyebrow">CENTRAL DO SUNDASH</p><h2 id="sundash-notifications-title">${selected ? "Notificação" : "Notificações"}</h2></div><button type="button" class="notification-close" aria-label="Fechar">×</button></header>
       ${selected ? `<article class="notification-detail"><p class="notification-meta">${escapeHtml(selected.author || "SUNDASH")} · ${selected.createdAt ? new Date(selected.createdAt).toLocaleString("pt-BR") : ""}</p><h3>${escapeHtml(selected.title)}</h3><p class="notification-message">${escapeHtml(selected.message).replace(/\n/g,"<br>")}</p><div class="notification-detail-actions"><button type="button" class="button-secondary" data-notification-back>Voltar</button>${read.has(selected.id) ? '<span class="notification-read-label">✓ Lida</span>' : '<button type="button" class="button-primary" data-notification-read="' + escapeHtml(selected.id) + '">Marcar como lida</button>'}${canPublish ? '<button type="button" class="button-secondary notification-delete-button" data-delete-notification="' + escapeHtml(selected.id) + '">Apagar para todos</button>' : ''}</div></article>` : `
         <p class="notification-summary">${unreadCount ? unreadCount + " notificação(ões) não lida(s)" : "Você está em dia! Nenhuma notificação não lida."}</p>
-        <div class="notification-list">${sundashNotifications.length ? sundashNotifications.map(item => `<div class="notification-list-item ${read.has(item.id) ? "is-read" : "is-unread"}"><button type="button" class="notification-item-open" data-open-notification="${escapeHtml(item.id)}"><span class="notification-item-dot"></span><span class="notification-item-copy"><strong>${escapeHtml(item.title)}</strong><small>${item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : ""}</small><span>${escapeHtml(item.message.slice(0,120))}${item.message.length > 120 ? "…" : ""}</span></span><b>›</b></button>${canPublish ? '<button type="button" class="notification-delete-icon" data-delete-notification="' + escapeHtml(item.id) + '" aria-label="Apagar notificação para todos" title="Apagar para todos">×</button>' : ''}</div>`).join("") : '<div class="empty-state"><div class="empty-icon">🔔</div><h3>Nenhuma novidade por enquanto</h3><p>Quando o Admin ou o Host publicar uma novidade, ela aparecerá aqui.</p></div>'}</div>
+        <div class="notification-list">${sundashNotifications.length ? sundashNotifications.map(item => `<div class="notification-list-item ${read.has(item.id) ? "is-read" : "is-unread"}"><button type="button" class="notification-item-open" data-open-notification="${escapeHtml(item.id)}"><span class="notification-item-dot"></span><span class="notification-item-copy"><strong>${escapeHtml(item.title)}</strong><small>${item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : ""}</small><span>${escapeHtml(item.message.slice(0,120))}${item.message.length > 120 ? "…" : ""}</span></span><b>›</b></button></div>`).join("") : '<div class="empty-state"><div class="empty-icon">🔔</div><h3>Nenhuma novidade por enquanto</h3><p>Quando o Admin ou o Host publicar uma novidade, ela aparecerá aqui.</p></div>'}</div>
         ${canPublish ? `<form id="notification-publish-form" class="notification-publish-form"><h3>Publicar novidade</h3><label for="notification-title">Título</label><input id="notification-title" name="title" maxlength="90" minlength="3" required placeholder="Ex.: Atualização importante"><label for="notification-message">Mensagem</label><textarea id="notification-message" name="message" maxlength="1800" minlength="2" required placeholder="Escreva a novidade para todos os usuários..."></textarea><button class="button-primary" type="submit">Enviar para todos</button></form>` : ""}
       `}
     </section>`;
@@ -1340,10 +1345,12 @@
     if (role === "admin" || role === "host") authenticateRole(role);
   }));
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify(userRole === "host" ? "Você está no painel do Host." : "Você está no painel do Administrador."); });
-  $("#notification-bell")?.addEventListener("click", openNotifications);
-  loadNotifications();
-  window.setInterval(() => { if (document.visibilityState === "visible") loadNotifications(); }, 45000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadNotifications(); });
+  if (isLauncherEnvironment) {
+    $("#notification-bell")?.addEventListener("click", openNotifications);
+    loadNotifications();
+    window.setInterval(() => { if (document.visibilityState === "visible") loadNotifications(); }, 45000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadNotifications(); });
+  }
   window.SunDashReceiveSharedUrl = (url) => {
     if (typeof url !== "string" || !url.trim()) return;
     let parsed;
