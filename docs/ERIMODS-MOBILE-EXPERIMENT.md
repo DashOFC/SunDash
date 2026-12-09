@@ -26,3 +26,12 @@
 - SunDashModInstaller validates and stages selected managed plugin DLLs into BepInEx/plugins.
 - Current installer contract accepts DLL and constrained ZIPs containing managed plugin DLLs only.
 - Android APK workflow checks for FusionCore runtime archives and native libraries.
+
+## Additional APK inspection (binary string evidence)
+- EriMods contains a custom Android implementation named EriKore (classes under `com.erikcarr.erikore`); this is not the same thing as the public FusionCore source tree.
+- The APK contains a separate game/runtime workspace under `EriKore/com.innersloth.spacemafia/BepInEx`, plus an `EriKore/interop-pronto` cache.
+- Embedded strings show that EriKore checks for either `com.innersloth.spacemafia.EosUnityPlayerActivity` or `com.unity3d.player.UnityPlayerActivity`, and launches the game's Unity activity directly so Unity resolves native paths from the EriMods app.
+- It tracks both its own native library directory and the game's native library directory, and checks for the expected game/Unity package before launching.
+- It has an explicit refusal path when the matching Unity 2022.3.62f3 package is unavailable, rather than treating an ordinary game launch as a successful modded launch.
+- It validates the BepInEx payload by hash and rebuilds it when the installed copy does not match.
+- These findings are from strings/resources in the compiled APK, not recovered source code. The exact implementation details still need to be mapped against the Android/FusionCore lifecycle.
