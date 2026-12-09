@@ -131,22 +131,9 @@ new_fail = """    private void failAndFinish(String message, Throwable error) {
                 }
                 progressDetailsView.setText(details);
             }
-            Toast.makeText(this, "FusionCore falhou. Tentando abrir o Among Us sem mods.", Toast.LENGTH_LONG).show();
-            String targetPackage = getIntent().getStringExtra(EXTRA_TARGET_PACKAGE);
-            Intent fallback = targetPackage == null ? null : getPackageManager().getLaunchIntentForPackage(targetPackage);
-            if (fallback != null) {
-                try {
-                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(fallback);
-                    SunDashDiagnostics.mark(this, "game_direct_fallback", "Opened official game without mods after FusionCore failure: " + message);
-                    finish();
-                    return;
-                } catch (Throwable fallbackError) {
-                    SunDashDiagnostics.mark(this, "game_direct_fallback_failed", fallbackError.toString());
-                    Log.e(TAG, "Direct game fallback failed", fallbackError);
-                }
-            }
-            // Keep the error screen visible when even the official game cannot be opened.
+            Toast.makeText(this, "Falha no carregador. O Among Us não será aberto sem os mods.", Toast.LENGTH_LONG).show();
+            // Never start the official game directly after a FusionCore error.
+            // Keep this screen visible so a failed modded launch cannot look successful.
         });
     }"""
 if old_fail not in source:
