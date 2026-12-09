@@ -11,6 +11,7 @@ import android.widget.Toast;
 
 import dev.allofus.fusioncore.BootstrapActivity;
 
+// EriMods mobile experiment: keep launch failures visible; never silently start vanilla Among Us.
 public final class FusionLaunchActivity extends Activity {
     public static final String EXTRA_SELECTED_MODS = "com.dash.sundash.SELECTED_MODS";
     private TextView statusView;
