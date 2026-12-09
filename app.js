@@ -858,7 +858,7 @@
     }
     kicker.textContent = inAdminPanel ? (isHost ? "PAINEL DO HOST" : "PAINEL DO ADMINISTRADOR") : "BEM-VINDO AO SUNDASH";
     title.textContent = state.tab;
-    const views = state.area === "guest" ? {"Início":home,"Download":downloads,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : (isHost ? {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Notificações":hostNotifications,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Sugestões":hostSuggestions,"Solicitações":requests});
+    const views = state.area === "guest" ? {"Início":home,"Download":downloads,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : (isHost ? {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Notificações":hostNotifications,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Notificações":hostNotifications,"Sugestões":hostSuggestions,"Solicitações":requests});
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => {
       if (btn.dataset.go === "Publicar mod" && inAdminPanel && !isHost) { showPublishPermissionDialog(); return; }
