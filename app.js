@@ -508,7 +508,7 @@
   }
   function hostNotifications() {
     const items = sundashNotifications.length
-      ? sundashNotifications.map(item => `<article class="panel" style="margin-top:12px"><div class="section-heading"><div><p class="eyebrow">${escapeHtml(item.author || "SUNDASH")} · ${item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : ""}</p><h3>${escapeHtml(item.title)}</h3></div><button class="button-secondary" type="button" data-host-delete-notification="${escapeHtml(item.id)}">Apagar para todos</button></div><p>${escapeHtml(item.message).replace(/\\n/g,"<br>")}</p></article>`).join("")
+      ? sundashNotifications.map(item => `<article class="panel" style="margin-top:12px"><div class="section-heading"><div><p class="eyebrow">${escapeHtml(item.author || "SUNDASH")} · ${item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : ""}</p><h3>${escapeHtml(item.title)}</h3></div><button class="button-secondary" type="button" data-host-delete-notification="${escapeHtml(item.id)}">Apagar para todos</button></div><p>${escapeHtml(item.message).replace(/\n/g,"<br>")}</p></article>`).join("")
       : '<div class="empty-state"><div class="empty-icon">🔔</div><h3>Nenhuma notificação publicada</h3><p>As notificações enviadas aos usuários aparecerão aqui para gerenciamento.</p></div>';
     return `<section><div class="section-heading"><div><p class="eyebrow">GERENCIAMENTO DO HOST</p><h2>Notificações</h2><p>Apague uma publicação e ela será removida para todos os usuários.</p></div><button class="button-secondary" id="host-refresh-notifications" type="button">Atualizar</button></div>${items}</section>`;
   }
