@@ -18,6 +18,30 @@
 </head>
 <body>
 
+  <script>
+    if (location.hostname === "sundash.vercel.app" || location.hostname === "sundash-2jiqaf0zd-sun-dash.vercel.app") {
+      document.documentElement.classList.add("legacy-move-notice");
+      document.addEventListener("DOMContentLoaded", () => {
+        const notice = document.createElement("main");
+        notice.id = "migration-notice";
+        notice.innerHTML = '<div class="migration-card"><div class="migration-icon">🚀</div><p class="migration-eyebrow">SUNDASH • NOVO ENDEREÇO</p><h1>O SunDash recebeu uma atualização insana!</h1><p>Nosso site mudou de casa. Acesse a nova versão pelo link oficial:</p><a href="https://sundash.sundash-impostor.workers.dev">https://sundash.sundash-impostor.workers.dev</a><p class="migration-foot">Feito por Dash</p></div>';
+        document.body.prepend(notice);
+        document.title = "SunDash mudou de endereço!";
+      }, { once: true });
+    }
+  </script>
+  <style>
+    .legacy-move-notice body { min-height:100vh; margin:0; background:radial-gradient(circle at top,#12304a 0,#080d1b 55%); color:#f4f8ff; font-family:system-ui,sans-serif; display:grid; place-items:center; padding:24px; box-sizing:border-box; }
+    .legacy-move-notice body > *:not(#migration-notice) { display:none !important; }
+    #migration-notice { width:min(100%,620px); }
+    .migration-card { text-align:center; padding:clamp(28px,7vw,56px); border:1px solid #23445f; border-radius:28px; background:rgba(13,25,43,.94); box-shadow:0 24px 80px #0008; }
+    .migration-icon { font-size:52px; margin-bottom:18px; }
+    .migration-eyebrow { color:#45d7ee; letter-spacing:.18em; font-size:12px; font-weight:800; }
+    .migration-card h1 { font-size:clamp(30px,6vw,46px); line-height:1.08; margin:16px 0; }
+    .migration-card p { color:#b8c8d9; line-height:1.6; }
+    .migration-card a { display:inline-block; margin-top:12px; padding:15px 20px; border-radius:14px; background:#35cce5; color:#06121d; font-weight:800; text-decoration:none; overflow-wrap:anywhere; }
+    .migration-card .migration-foot { margin-top:28px; font-size:13px; }
+  </style>
   <div id="startup-screen" class="startup-screen" role="status" aria-label="SunDash carregando">
     <div class="startup-brand">
       <img src="/icon.svg" alt="" class="startup-logo">
