@@ -721,8 +721,24 @@
       console.warn("SunDash notifications unavailable", error);
     }
   }
-  function openNotifications() {
+  async function restoreAdminSession() {
+    try {
+      const response = await fetch("/api/admin-login", { credentials:"same-origin", cache:"no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.authenticated && ["admin","host"].includes(data.role)) {
+        adminAuthenticated = true;
+        userRole = data.role;
+        adminIdentity = data.role === "admin" ? (data.identity || "volkmann") : null;
+      } else {
+        adminAuthenticated = false;
+        userRole = "guest";
+        adminIdentity = null;
+      }
+    } catch (_) {}
+  }
+  async function openNotifications() {
     if (!isLauncherEnvironment) return;
+    await restoreAdminSession();
     notificationModalOpen = true;
     renderNotificationModal();
   }
@@ -1346,6 +1362,7 @@
   }));
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify(userRole === "host" ? "Você está no painel do Host." : "Você está no painel do Administrador."); });
   if (isLauncherEnvironment) {
+    restoreAdminSession();
     $("#notification-bell")?.addEventListener("click", openNotifications);
     loadNotifications();
     window.setInterval(() => { if (document.visibilityState === "visible") loadNotifications(); }, 45000);
