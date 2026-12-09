@@ -14,7 +14,7 @@
     if (window.SunDashDesktop) document.documentElement.classList.add("desktop-app");
     try { if (localStorage.getItem("sundash-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (_) {}
   </script>
-  <link rel="stylesheet" href="/style.css?v=1.3.18">
+  <link rel="stylesheet" href="/style.css?v=1.3.19">
 </head>
 <body>
 
@@ -82,14 +82,14 @@
     <main class="main">
       <header class="topbar">
         <div><p class="eyebrow" id="page-kicker">BEM-VINDO AO SUNDASH</p><h1 id="page-title">Início</h1></div>
-        <div class="top-actions"><button class="notification-bell" id="notification-bell" type="button" aria-label="Notificações" aria-haspopup="dialog"><span aria-hidden="true">♧</span><i id="notification-dot" hidden></i></button><span class="status-pill"><i></i> Sistema ativo</span><button class="avatar" id="profile-shortcut" aria-label="Abrir perfil">D</button></div>
+        <div class="top-actions"><button class="notification-bell" id="notification-bell" type="button" aria-label="Notificações" aria-haspopup="dialog"><span aria-hidden="true">🔔</span><i id="notification-dot" hidden></i></button><span class="status-pill"><i></i> Sistema ativo</span><button class="avatar" id="profile-shortcut" aria-label="Abrir perfil">D</button></div>
       </header>
       <section id="content" class="content" aria-live="polite"></section>
       <footer><strong class="footer-credit">Feito por <b>Dash</b></strong><div class="footer-contributor">Contribuidores: <span class="contributor-volkmann">VolkmannGG</span> e <span class="contributor-mine">MineLucas</span></div></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="/app.js?v=1.3.28" defer></script><script type="module" src="/mod-upload.js?v=1.3.25"></script>
+  <script src="/app.js?v=1.3.29" defer></script><script type="module" src="/mod-upload.js?v=1.3.25"></script>
 
   <script>
     (() => {
