@@ -643,18 +643,8 @@ public class MainActivity extends Activity {
             SunDashDiagnostics.mark(this, "bootstrap_activity_started", "FusionLaunchActivity accepted launch request");
             return "loader_opened";
         } catch (Exception error) {
-            SunDashDiagnostics.mark(this, "launcher_error", error.toString());
-            try {
-                Intent direct = getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia");
-                if (direct != null) {
-                    direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(direct);
-                    SunDashDiagnostics.mark(this, "game_direct_fallback", "FusionCore activity could not start; opened official game without mods: " + error);
-                    return "opened";
-                }
-            } catch (Exception fallbackError) {
-                SunDashDiagnostics.mark(this, "game_direct_fallback_failed", fallbackError.toString());
-            }
+            SunDashDiagnostics.mark(this, "launcher_error",
+                "Modded launch aborted; refusing vanilla fallback: " + error);
             return "launch_failed";
         }
     }
