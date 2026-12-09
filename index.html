@@ -19,7 +19,7 @@
 <body>
 
   <script>
-    if (!window.SunDashNative && !window.SunDashDesktop && (location.hostname === "sundash.vercel.app" || location.hostname === "sundash-2jiqaf0zd-sun-dash.vercel.app")) {
+    if (!window.SunDashNative && !window.SunDashDesktop && !document.documentElement.classList.contains("native-app") && !document.documentElement.classList.contains("desktop-app") && (location.hostname === "sundash.vercel.app" || location.hostname === "sundash-2jiqaf0zd-sun-dash.vercel.app")) {
       document.documentElement.classList.add("legacy-move-notice");
       document.addEventListener("DOMContentLoaded", () => {
         const notice = document.createElement("main");
