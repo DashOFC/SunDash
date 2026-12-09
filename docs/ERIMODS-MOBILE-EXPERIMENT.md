@@ -35,3 +35,12 @@
 - It has an explicit refusal path when the matching Unity 2022.3.62f3 package is unavailable, rather than treating an ordinary game launch as a successful modded launch.
 - It validates the BepInEx payload by hash and rebuilds it when the installed copy does not match.
 - These findings are from strings/resources in the compiled APK, not recovered source code. The exact implementation details still need to be mapped against the Android/FusionCore lifecycle.
+
+
+## Findings from the first device test and APK comparison
+- The first test APK was built successfully, but its FusionCore error handler still contained a direct launch of the unmodified Among Us after bootstrap failure. This could make a failed modded launch look like a successful game launch.
+- The experimental patch now removes that direct fallback. FusionCore errors remain visible and the game is not launched as if mods had loaded.
+- The build script already injects `SunDashModInstaller.installSelectedMods(...)` after FusionCore prepares its runtime directories and before the game activity starts. It uses the selected-mod JSON passed through `FusionLaunchActivity`.
+- The EriMods reference APK contains .NET 10.0.12 and Unity 2022.3.62f3 payloads. The SunDash FusionCore build also bundles .NET 10, but its BepInEx core assemblies are not byte-identical to those in the EriMods APK (for example, `BepInEx.Core.dll` and `BepInEx.Unity.IL2CPP.dll` hashes differ).
+- The EriMods APK contains custom EriKore/ErikLoader components and a prebuilt interop cache. Those components are not part of the public FusionCore source. Reproducing all of EriMods exactly requires the corresponding source or explicit redistribution permission; the current SunDash test is not yet a complete EriMods port.
+- Latest experiment commit: `4c155075f50152a68057b1fb6c128378a73778cc`. Its Android APK workflow completed successfully; this confirms compilation and packaged ARM64 runtime checks, not successful mod loading on a physical device.
