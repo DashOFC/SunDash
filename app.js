@@ -736,15 +736,31 @@
     const unreadCount = sundashNotifications.filter(item => !read.has(item.id)).length;
     overlay.innerHTML = `<section class="sundash-notifications-card" role="dialog" aria-modal="true" aria-labelledby="sundash-notifications-title">
       <header class="sundash-notifications-header"><div><p class="eyebrow">CENTRAL DO SUNDASH</p><h2 id="sundash-notifications-title">${selected ? "Notificação" : "Notificações"}</h2></div><button type="button" class="notification-close" aria-label="Fechar">×</button></header>
-      ${selected ? `<article class="notification-detail"><p class="notification-meta">${escapeHtml(selected.author || "SUNDASH")} · ${selected.createdAt ? new Date(selected.createdAt).toLocaleString("pt-BR") : ""}</p><h3>${escapeHtml(selected.title)}</h3><p class="notification-message">${escapeHtml(selected.message).replace(/\n/g,"<br>")}</p><div class="notification-detail-actions"><button type="button" class="button-secondary" data-notification-back>Voltar</button>${read.has(selected.id) ? '<span class="notification-read-label">✓ Lida</span>' : '<button type="button" class="button-primary" data-notification-read="' + escapeHtml(selected.id) + '">Marcar como lida</button>'}</div></article>` : `
+      ${selected ? `<article class="notification-detail"><p class="notification-meta">${escapeHtml(selected.author || "SUNDASH")} · ${selected.createdAt ? new Date(selected.createdAt).toLocaleString("pt-BR") : ""}</p><h3>${escapeHtml(selected.title)}</h3><p class="notification-message">${escapeHtml(selected.message).replace(/\n/g,"<br>")}</p><div class="notification-detail-actions"><button type="button" class="button-secondary" data-notification-back>Voltar</button>${read.has(selected.id) ? '<span class="notification-read-label">✓ Lida</span>' : '<button type="button" class="button-primary" data-notification-read="' + escapeHtml(selected.id) + '">Marcar como lida</button>'}${canPublish ? '<button type="button" class="button-secondary notification-delete-button" data-delete-notification="' + escapeHtml(selected.id) + '">Apagar para todos</button>' : ''}</div></article>` : `
         <p class="notification-summary">${unreadCount ? unreadCount + " notificação(ões) não lida(s)" : "Você está em dia! Nenhuma notificação não lida."}</p>
-        <div class="notification-list">${sundashNotifications.length ? sundashNotifications.map(item => `<button type="button" class="notification-list-item ${read.has(item.id) ? "is-read" : "is-unread"}" data-open-notification="${escapeHtml(item.id)}"><span class="notification-item-dot"></span><span class="notification-item-copy"><strong>${escapeHtml(item.title)}</strong><small>${item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : ""}</small><span>${escapeHtml(item.message.slice(0,120))}${item.message.length > 120 ? "…" : ""}</span></span><b>›</b></button>`).join("") : '<div class="empty-state"><div class="empty-icon">🔔</div><h3>Nenhuma novidade por enquanto</h3><p>Quando o Admin ou o Host publicar uma novidade, ela aparecerá aqui.</p></div>'}</div>
+        <div class="notification-list">${sundashNotifications.length ? sundashNotifications.map(item => `<div class="notification-list-item ${read.has(item.id) ? "is-read" : "is-unread"}"><button type="button" class="notification-item-open" data-open-notification="${escapeHtml(item.id)}"><span class="notification-item-dot"></span><span class="notification-item-copy"><strong>${escapeHtml(item.title)}</strong><small>${item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : ""}</small><span>${escapeHtml(item.message.slice(0,120))}${item.message.length > 120 ? "…" : ""}</span></span><b>›</b></button>${canPublish ? '<button type="button" class="notification-delete-icon" data-delete-notification="' + escapeHtml(item.id) + '" aria-label="Apagar notificação para todos" title="Apagar para todos">×</button>' : ''}</div>`).join("") : '<div class="empty-state"><div class="empty-icon">🔔</div><h3>Nenhuma novidade por enquanto</h3><p>Quando o Admin ou o Host publicar uma novidade, ela aparecerá aqui.</p></div>'}</div>
         ${canPublish ? `<form id="notification-publish-form" class="notification-publish-form"><h3>Publicar novidade</h3><label for="notification-title">Título</label><input id="notification-title" name="title" maxlength="90" minlength="3" required placeholder="Ex.: Atualização importante"><label for="notification-message">Mensagem</label><textarea id="notification-message" name="message" maxlength="1800" minlength="2" required placeholder="Escreva a novidade para todos os usuários..."></textarea><button class="button-primary" type="submit">Enviar para todos</button></form>` : ""}
       `}
     </section>`;
     overlay.querySelector(".notification-close")?.addEventListener("click", closeNotificationModal);
     overlay.onclick = event => { if (event.target === overlay) closeNotificationModal(); };
     overlay.querySelectorAll("[data-open-notification]").forEach(button => button.addEventListener("click", () => renderNotificationModal(button.dataset.openNotification)));
+    overlay.querySelectorAll("[data-delete-notification]").forEach(button => button.addEventListener("click", async () => {
+      if (!adminAuthenticated || !["admin","host"].includes(userRole)) { notify("Apenas Host e Administrador podem apagar notificações."); return; }
+      const id = button.dataset.deleteNotification;
+      if (!id || !(await confirmSunDash("Esta notificação será apagada para todos os usuários e não poderá ser recuperada.", "Apagar notificação?"))) return;
+      button.disabled = true; button.textContent = "…";
+      try {
+        const response = await fetch("/api/notifications", { method:"DELETE", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id}) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Não foi possível apagar.");
+        const ids = readNotificationIds(); ids.delete(id); saveReadNotificationIds(ids);
+        sundashNotifications = sundashNotifications.filter(item => item.id !== id);
+        updateNotificationBell(); renderNotificationModal(); notify("Notificação apagada para todos.");
+      } catch (error) {
+        notify(error.message || "Falha ao apagar notificação."); button.disabled = false; button.textContent = "×";
+      }
+    }));
     overlay.querySelector("[data-notification-back]")?.addEventListener("click", () => renderNotificationModal());
     overlay.querySelector("[data-notification-read]")?.addEventListener("click", () => {
       const ids = readNotificationIds();
