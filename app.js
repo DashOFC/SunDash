@@ -743,7 +743,7 @@
       `}
     </section>`;
     overlay.querySelector(".notification-close")?.addEventListener("click", closeNotificationModal);
-    overlay.addEventListener("click", event => { if (event.target === overlay) closeNotificationModal(); }, { once:true });
+    overlay.onclick = event => { if (event.target === overlay) closeNotificationModal(); };
     overlay.querySelectorAll("[data-open-notification]").forEach(button => button.addEventListener("click", () => renderNotificationModal(button.dataset.openNotification)));
     overlay.querySelector("[data-notification-back]")?.addEventListener("click", () => renderNotificationModal());
     overlay.querySelector("[data-notification-read]")?.addEventListener("click", () => {
