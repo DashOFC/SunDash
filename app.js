@@ -684,6 +684,101 @@
     }
   }
 
+  const notificationReadKey = "sundash-notifications-read-v1";
+  let sundashNotifications = [];
+  let notificationModalOpen = false;
+  function readNotificationIds() {
+    try {
+      const value = JSON.parse(localStorage.getItem(notificationReadKey) || "[]");
+      return new Set(Array.isArray(value) ? value.filter(id => typeof id === "string") : []);
+    } catch (_) { return new Set(); }
+  }
+  function saveReadNotificationIds(ids) {
+    try { localStorage.setItem(notificationReadKey, JSON.stringify(Array.from(ids))); } catch (_) {}
+  }
+  function updateNotificationBell() {
+    const dot = $("#notification-dot");
+    const bell = $("#notification-bell");
+    if (!dot || !bell) return;
+    const read = readNotificationIds();
+    const unread = sundashNotifications.some(item => !read.has(item.id));
+    dot.hidden = !unread;
+    bell.setAttribute("aria-label", unread ? "Notificações não lidas" : "Notificações");
+  }
+  async function loadNotifications() {
+    try {
+      const response = await fetch("/api/notifications", { credentials:"same-origin", cache:"no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Não foi possível carregar as notificações.");
+      sundashNotifications = Array.isArray(data.notifications) ? data.notifications : [];
+      updateNotificationBell();
+      if (notificationModalOpen) renderNotificationModal();
+    } catch (error) {
+      console.warn("SunDash notifications unavailable", error);
+    }
+  }
+  function openNotifications() {
+    notificationModalOpen = true;
+    renderNotificationModal();
+  }
+  function renderNotificationModal(selectedId) {
+    let overlay = $("#sundash-notifications-overlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "sundash-notifications-overlay";
+      overlay.className = "sundash-notifications-overlay";
+      overlay.setAttribute("role", "presentation");
+      document.body.appendChild(overlay);
+    }
+    const selected = selectedId ? sundashNotifications.find(item => item.id === selectedId) : null;
+    const canPublish = adminAuthenticated && (userRole === "admin" || userRole === "host");
+    const read = readNotificationIds();
+    const unreadCount = sundashNotifications.filter(item => !read.has(item.id)).length;
+    overlay.innerHTML = `<section class="sundash-notifications-card" role="dialog" aria-modal="true" aria-labelledby="sundash-notifications-title">
+      <header class="sundash-notifications-header"><div><p class="eyebrow">CENTRAL DO SUNDASH</p><h2 id="sundash-notifications-title">${selected ? "Notificação" : "Notificações"}</h2></div><button type="button" class="notification-close" aria-label="Fechar">×</button></header>
+      ${selected ? `<article class="notification-detail"><p class="notification-meta">${escapeHtml(selected.author || "SUNDASH")} · ${selected.createdAt ? new Date(selected.createdAt).toLocaleString("pt-BR") : ""}</p><h3>${escapeHtml(selected.title)}</h3><p class="notification-message">${escapeHtml(selected.message).replace(/\n/g,"<br>")}</p><div class="notification-detail-actions"><button type="button" class="button-secondary" data-notification-back>Voltar</button>${read.has(selected.id) ? '<span class="notification-read-label">✓ Lida</span>' : '<button type="button" class="button-primary" data-notification-read="' + escapeHtml(selected.id) + '">Marcar como lida</button>'}</div></article>` : `
+        <p class="notification-summary">${unreadCount ? unreadCount + " notificação(ões) não lida(s)" : "Você está em dia! Nenhuma notificação não lida."}</p>
+        <div class="notification-list">${sundashNotifications.length ? sundashNotifications.map(item => `<button type="button" class="notification-list-item ${read.has(item.id) ? "is-read" : "is-unread"}" data-open-notification="${escapeHtml(item.id)}"><span class="notification-item-dot"></span><span class="notification-item-copy"><strong>${escapeHtml(item.title)}</strong><small>${item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : ""}</small><span>${escapeHtml(item.message.slice(0,120))}${item.message.length > 120 ? "…" : ""}</span></span><b>›</b></button>`).join("") : '<div class="empty-state"><div class="empty-icon">🔔</div><h3>Nenhuma novidade por enquanto</h3><p>Quando o Admin ou o Host publicar uma novidade, ela aparecerá aqui.</p></div>'}</div>
+        ${canPublish ? `<form id="notification-publish-form" class="notification-publish-form"><h3>Publicar novidade</h3><label for="notification-title">Título</label><input id="notification-title" name="title" maxlength="90" minlength="3" required placeholder="Ex.: Atualização importante"><label for="notification-message">Mensagem</label><textarea id="notification-message" name="message" maxlength="1800" minlength="2" required placeholder="Escreva a novidade para todos os usuários..."></textarea><button class="button-primary" type="submit">Enviar para todos</button></form>` : ""}
+      `}
+    </section>`;
+    overlay.querySelector(".notification-close")?.addEventListener("click", closeNotificationModal);
+    overlay.addEventListener("click", event => { if (event.target === overlay) closeNotificationModal(); }, { once:true });
+    overlay.querySelectorAll("[data-open-notification]").forEach(button => button.addEventListener("click", () => renderNotificationModal(button.dataset.openNotification)));
+    overlay.querySelector("[data-notification-back]")?.addEventListener("click", () => renderNotificationModal());
+    overlay.querySelector("[data-notification-read]")?.addEventListener("click", () => {
+      const ids = readNotificationIds();
+      ids.add(overlay.querySelector("[data-notification-read]").dataset.notificationRead);
+      saveReadNotificationIds(ids);
+      updateNotificationBell();
+      renderNotificationModal(selectedId);
+    });
+    overlay.querySelector("#notification-publish-form")?.addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = form.querySelector("button[type=submit]");
+      const title = form.elements.title.value.trim();
+      const message = form.elements.message.value.trim();
+      submit.disabled = true;
+      submit.textContent = "Publicando…";
+      try {
+        const response = await fetch("/api/notifications", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({title,message}) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Não foi possível publicar.");
+        await loadNotifications();
+        renderNotificationModal();
+        notify("Notificação enviada para todos!");
+      } catch (error) {
+        notify(error.message || "Falha ao publicar a notificação.");
+        submit.disabled = false;
+        submit.textContent = "Enviar para todos";
+      }
+    });
+  }
+  function closeNotificationModal() {
+    notificationModalOpen = false;
+    $("#sundash-notifications-overlay")?.remove();
+  }
   function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function render() {
     renderNav();
@@ -1229,6 +1324,8 @@
     if (role === "admin" || role === "host") authenticateRole(role);
   }));
   $("#profile-shortcut").addEventListener("click", () => { if(state.area==="guest") setTab("Perfil"); else notify(userRole === "host" ? "Você está no painel do Host." : "Você está no painel do Administrador."); });
+  $("#notification-bell")?.addEventListener("click", openNotifications);
+  loadNotifications();
   window.SunDashReceiveSharedUrl = (url) => {
     if (typeof url !== "string" || !url.trim()) return;
     let parsed;
