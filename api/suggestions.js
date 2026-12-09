@@ -45,7 +45,7 @@ module.exports = async (req, res) => {
     const category = String((req.body && req.body.category) || "community");
     if (!["community", "mod"].includes(category)) return res.status(400).json({ error: "Categoria de sugestão inválida." });
     if (name.length < 2 || name.length > 32) return res.status(400).json({ error: "Informe um nome entre 2 e 32 caracteres." });
-    if (text.length < 3 || text.length > 600) return res.status(400).json({ error: "A descrição deve ter entre 3 e 600 caracteres." });
+    if (text.length < 3 || text.length > 2000) return res.status(400).json({ error: "A descrição deve ter entre 3 e 2.000 caracteres." });
     try {
       const authenticatedRole = role(req);
       const ownerToken = String((req.body && req.body.ownerToken) || "");
