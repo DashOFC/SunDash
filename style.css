@@ -380,8 +380,8 @@ html.desktop-app::-webkit-scrollbar,html.desktop-app body::-webkit-scrollbar,htm
 .notification-close{width:35px;height:35px;border:1px solid #344b66;border-radius:50%;background:#172b43;color:#dcecff;font-size:23px;line-height:1}
 .notification-summary{color:#91a5bf;font-size:12px;margin:15px 0}
 .notification-list{display:grid;gap:8px;max-height:42vh;overflow:auto}
-.notification-list-item{display:flex;align-items:center;gap:11px;width:100%;padding:13px;border:1px solid #263d58;border-radius:12px;background:#101e32;color:#eaf4ff;text-align:left}
-.notification-list-item:hover{border-color:#4bd9f4;background:#142943}
+.notification-list-item{display:flex;align-items:center;gap:8px;width:100%;padding:5px 8px 5px 13px;border:1px solid #263d58;border-radius:12px;background:#101e32;color:#eaf4ff}.notification-item-open{display:flex;align-items:center;gap:11px;flex:1;min-width:0;padding:8px 0;border:0;background:transparent;color:#eaf4ff;text-align:left;cursor:pointer}.notification-delete-icon{flex:0 0 32px;width:32px;height:32px;border:1px solid #74414d;border-radius:9px;background:#321923;color:#ff9aa7;font-size:20px;cursor:pointer}.notification-delete-icon:hover,.notification-delete-button:hover{border-color:#ff6678;background:#48202b}.notification-delete-button{border-color:#74414d;color:#ff9aa7}
+.notification-list-item:hover{border-color:#4bd9f4;background:#142943}.notification-item-open:hover{background:transparent}
 .notification-item-dot{flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:#ff4058}
 .notification-list-item.is-read .notification-item-dot{background:#53647b}
 .notification-item-copy{display:grid;gap:4px;min-width:0;flex:1}
