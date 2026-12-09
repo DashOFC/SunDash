@@ -77,21 +77,9 @@ public final class FusionLaunchActivity extends Activity {
             finish();
         } catch (Exception error) {
             bootstrapStarted = false;
-            SunDashDiagnostics.mark(this, "fusion_launch_error", error.toString());
-            try {
-                Intent direct = getPackageManager().getLaunchIntentForPackage("com.innersloth.spacemafia");
-                if (direct != null) {
-                    direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(direct);
-                    SunDashDiagnostics.mark(this, "game_direct_fallback", "FusionCore activity failed to start; opened official game without mods: " + error);
-                    finish();
-                    return;
-                }
-            } catch (Exception fallbackError) {
-                SunDashDiagnostics.mark(this, "game_direct_fallback_failed", fallbackError.toString());
-            }
-            setStatus("Não foi possível iniciar o FusionCore nem abrir o Among Us. " + error.getMessage());
-            Toast.makeText(this, "Falha ao iniciar o FusionCore e o Among Us.", Toast.LENGTH_LONG).show();
+            SunDashDiagnostics.mark(this, "fusion_launch_error", "Modded launch aborted; refusing vanilla fallback: " + error);
+            setStatus("Não foi possível iniciar o carregador de mods. O Among Us não será aberto sem os mods. " + error.getMessage());
+            Toast.makeText(this, "Falha no carregador. O jogo não foi aberto sem os mods.", Toast.LENGTH_LONG).show();
         }
     }
 }
