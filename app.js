@@ -10,7 +10,7 @@
   const notificationBell = $("#notification-bell");
   if (notificationBell) notificationBell.hidden = !isLauncherEnvironment;
   const guestTabs = window.SunDashNative || window.SunDashDesktop ? ["Início", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"] : ["Início", "Download", "Mods", "Jogar", "Sugestões", "Perfil", "Configurações"];
-  const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Sugestões", "Solicitações", "Diagnósticos"];
+  const hostTabs = ["Visão geral", "Gerenciar mods", "Publicar mod", "Notificações", "Sugestões", "Solicitações", "Diagnósticos"];
   const icons = {"Início":"⌂","Download":"⬇","Mods":"✦","Jogar":"▶","Sugestões":"✎","Perfil":"◉","Configurações":"⚙","Visão geral":"▦","Publicar mod":"＋","Solicitações":"↗","Gerenciar mods":"✦","Diagnósticos":"⌕"};
   const navigation = $("#navigation");
   const content = $("#content");
@@ -506,6 +506,12 @@
     const eyebrow = isHostPanel ? "PAINEL DO HOST" : "PAINEL DO ADMINISTRADOR";
     return `<section class="hero"><p class="eyebrow">${eyebrow}</p><h2>${greeting} <span class="cyan">☀</span></h2><p>Gerencie as publicações e acompanhe as ideias enviadas pela comunidade SunDash.</p><div class="hero-actions"><button class="button-primary" data-go="Publicar mod">＋ Publicar um mod</button><button class="button-secondary" data-go="Gerenciar mods">Gerenciar mods</button><button class="button-secondary" data-go="Sugestões">Ver sugestões</button></div></section><div class="grid"><article class="stat-card"><span class="stat-icon">✦</span><strong>${state.mods.length}</strong><span>Mods publicados</span></article><article class="stat-card"><span class="stat-icon">✎</span><strong>${state.suggestions.length}</strong><span>Sugestões recebidas nesta sessão</span></article><article class="stat-card"><span class="stat-icon">↗</span><strong>0</strong><span>Solicitações pendentes</span></article></div><section class="panel"><h3>Área de gerenciamento</h3><p>${isHostPanel ? "Use o menu para publicar, remover mods ou revisar as sugestões da comunidade." : "Use o menu para gerenciar mods e revisar as sugestões da comunidade."}</p></section>`;
   }
+  function hostNotifications() {
+    const items = sundashNotifications.length
+      ? sundashNotifications.map(item => `<article class="panel" style="margin-top:12px"><div class="section-heading"><div><p class="eyebrow">${escapeHtml(item.author || "SUNDASH")} · ${item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : ""}</p><h3>${escapeHtml(item.title)}</h3></div><button class="button-secondary" type="button" data-host-delete-notification="${escapeHtml(item.id)}">Apagar para todos</button></div><p>${escapeHtml(item.message).replace(/\\n/g,"<br>")}</p></article>`).join("")
+      : '<div class="empty-state"><div class="empty-icon">🔔</div><h3>Nenhuma notificação publicada</h3><p>As notificações enviadas aos usuários aparecerão aqui para gerenciamento.</p></div>';
+    return `<section><div class="section-heading"><div><p class="eyebrow">GERENCIAMENTO DO HOST</p><h2>Notificações</h2><p>Apague uma publicação e ela será removida para todos os usuários.</p></div><button class="button-secondary" id="host-refresh-notifications" type="button">Atualizar</button></div>${items}</section>`;
+  }
   function showPublishPermissionDialog() {
     if (document.getElementById("publish-permission-overlay")) return;
     const overlay = document.createElement("div");
@@ -852,7 +858,7 @@
     }
     kicker.textContent = inAdminPanel ? (isHost ? "PAINEL DO HOST" : "PAINEL DO ADMINISTRADOR") : "BEM-VINDO AO SUNDASH";
     title.textContent = state.tab;
-    const views = state.area === "guest" ? {"Início":home,"Download":downloads,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : (isHost ? {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Sugestões":hostSuggestions,"Solicitações":requests});
+    const views = state.area === "guest" ? {"Início":home,"Download":downloads,"Mods":mods,"Jogar":play,"Sugestões":suggestions,"Perfil":profile,"Configurações":settings} : (isHost ? {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Publicar mod":publish,"Notificações":hostNotifications,"Sugestões":hostSuggestions,"Solicitações":requests,"Diagnósticos":hostDiagnostics} : {"Visão geral":hostOverview,"Gerenciar mods":hostMods,"Sugestões":hostSuggestions,"Solicitações":requests});
     content.innerHTML = (views[state.tab] || home)();
     content.querySelectorAll("[data-go]").forEach(btn => btn.addEventListener("click", () => {
       if (btn.dataset.go === "Publicar mod" && inAdminPanel && !isHost) { showPublishPermissionDialog(); return; }
@@ -1145,6 +1151,28 @@
     if (refreshMods) { refreshMods.disabled = true; refreshMods.textContent = "Atualizando…"; state.modsLoaded = false; await loadMods(); return; }
     const refreshSuggestions = event.target.closest("#refresh-suggestions");
     if (refreshSuggestions) { refreshSuggestions.disabled = true; refreshSuggestions.textContent = "Atualizando…"; await loadAdminSuggestions(); return; }
+    const refreshHostNotifications = event.target.closest("#host-refresh-notifications");
+    if (refreshHostNotifications) { refreshHostNotifications.disabled = true; refreshHostNotifications.textContent = "Atualizando…"; await loadNotifications(); render(); return; }
+    const deleteHostNotification = event.target.closest("[data-host-delete-notification]");
+    if (deleteHostNotification) {
+      if (!adminAuthenticated || !["admin","host"].includes(userRole)) { notify("Apenas Host e Administrador podem apagar notificações."); return; }
+      const id = deleteHostNotification.getAttribute("data-host-delete-notification");
+      if (!id || !(await confirmSunDash("Esta notificação será apagada para todos os usuários e não poderá ser recuperada.", "Apagar notificação?"))) return;
+      deleteHostNotification.disabled = true; deleteHostNotification.textContent = "Apagando…";
+      try {
+        const response = await fetch("/api/notifications", {method:"DELETE",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Não foi possível apagar a notificação.");
+        sundashNotifications = sundashNotifications.filter(item => item.id !== id);
+        updateNotificationBell();
+        render();
+        notify("Notificação apagada para todos.");
+      } catch (error) {
+        deleteHostNotification.disabled = false; deleteHostNotification.textContent = "Apagar para todos";
+        notify(error.message || "Falha ao apagar a notificação.");
+      }
+      return;
+    }
     const deleteDiagnostic = event.target.closest("[data-delete-diagnostic]");
     if (deleteDiagnostic) {
       if (!adminAuthenticated || userRole !== "host") { notify("Apenas o Host pode apagar relatórios."); return; }
