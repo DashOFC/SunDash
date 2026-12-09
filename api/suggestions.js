@@ -27,7 +27,7 @@ module.exports = async (req, res) => {
       const ownerMatches = Boolean(ownerHash && suppliedHash && ownerHash.length === suppliedHash.length && crypto.timingSafeEqual(Buffer.from(ownerHash), Buffer.from(suppliedHash)));
       if (!role && !ownerMatches) return res.status(403).json({ error: "Somente o autor desta sugestão, o Host ou um Administrador podem responder." });
       const replyRole = role || "author";
-      const reply = { id: crypto.randomUUID(), role: replyRole, author: role === "host" ? "HOST" : role === "admin" ? "ADMINISTRADOR " + identity(req).toUpperCase() : "AUTOR DA SUGESTÃO · " + String(item.name || "Autor").toUpperCase(), text: message, createdAt: new Date().toISOString() };
+      const reply = { id: crypto.randomUUID(), role: replyRole, author: role === "host" ? "HOST" : role === "admin" ? "ADMINISTRADOR " + identity(req).toUpperCase() : String(item.name || "Autor"), text: message, createdAt: new Date().toISOString() };
       item.replies = Array.isArray(item.replies) ? item.replies : [];
       item.replies.push(reply);
       await put("suggestions/" + id + ".json", JSON.stringify(item), { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", token: process.env.BLOB_READ_WRITE_TOKEN });
@@ -97,7 +97,9 @@ module.exports = async (req, res) => {
       const items = await Promise.all((result.blobs || []).map(async blob => {
         const file = await get(blob.pathname, { access: "private", token: process.env.BLOB_READ_WRITE_TOKEN });
         if (!file || !file.stream) return null;
-        return await new Response(file.stream).json();
+        const item = await new Response(file.stream).json();
+        delete item.ownerTokenHash;
+        return item;
       }));
       const suggestions = items.filter(Boolean).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       return res.status(200).json({ suggestions });
