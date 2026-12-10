@@ -18,6 +18,8 @@ namespace SunDash.FixedCredits
         public override void Load()
         {
             hatSprite = LoadHatSprite();
+            if (hatSprite == null)
+                Log.LogError("Não foi possível carregar o recurso SunDashFixedCredits.dash_hat.png; o ícone será ocultado para evitar o quadrado branco.");
             ClassInjector.RegisterTypeInIl2Cpp<CreditOverlay>();
             ClassInjector.RegisterTypeInIl2Cpp<EndGameCreditToast>();
             new Harmony("com.dash.sundash.fixedcredits").PatchAll();
@@ -78,6 +80,7 @@ namespace SunDash.FixedCredits
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
+            if (SunDashFixedCreditsPlugin.HatSprite == null) return;
             var iconObject = new GameObject("SunDashCreditHat");
             iconObject.transform.SetParent(transform, false);
             var icon = iconObject.AddComponent<Image>();
@@ -126,10 +129,12 @@ namespace SunDash.FixedCredits
             panelRect.anchoredPosition = Vector2.zero;
             panelRect.sizeDelta = new Vector2(310f, 72f);
 
-            var iconObject = new GameObject("SunDashEndGameCreditHat");
-            iconObject.transform.SetParent(panel.transform, false);
-            var icon = iconObject.AddComponent<Image>();
-            icon.sprite = SunDashFixedCreditsPlugin.HatSprite;
+            if (SunDashFixedCreditsPlugin.HatSprite != null)
+            {
+                var iconObject = new GameObject("SunDashEndGameCreditHat");
+                iconObject.transform.SetParent(panel.transform, false);
+                var icon = iconObject.AddComponent<Image>();
+                icon.sprite = SunDashFixedCreditsPlugin.HatSprite;
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             var iconRect = iconObject.GetComponent<RectTransform>();
@@ -137,7 +142,8 @@ namespace SunDash.FixedCredits
             iconRect.anchorMax = new Vector2(0f, 0.5f);
             iconRect.pivot = new Vector2(0f, 0.5f);
             iconRect.anchoredPosition = new Vector2(12f, 0f);
-            iconRect.sizeDelta = new Vector2(68f, 48f);
+                iconRect.sizeDelta = new Vector2(68f, 48f);
+            }
 
             var textObject = new GameObject("SunDashEndGameCreditText");
             textObject.transform.SetParent(panel.transform, false);
