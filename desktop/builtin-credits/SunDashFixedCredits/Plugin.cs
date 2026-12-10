@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace SunDash.FixedCredits
 {
-    [BepInPlugin("com.dash.sundash.fixedcredits", "Créditos Feito por Dash", "1.1.0")]
+    [BepInPlugin("com.dash.sundash.fixedcredits", "Créditos Feito por Dash", "1.2.0")]
     public sealed class SunDashFixedCreditsPlugin : BasePlugin
     {
         private static Sprite hatSprite;
@@ -21,7 +21,7 @@ namespace SunDash.FixedCredits
             ClassInjector.RegisterTypeInIl2Cpp<CreditOverlay>();
             ClassInjector.RegisterTypeInIl2Cpp<EndGameCreditToast>();
             new Harmony("com.dash.sundash.fixedcredits").PatchAll();
-            Log.LogInfo("Créditos Feito por Dash carregados (PC).");
+            Log.LogInfo("Identidade visual Feito por Dash carregada (PC).");
         }
 
         private static Sprite LoadHatSprite()
@@ -70,6 +70,8 @@ namespace SunDash.FixedCredits
 
         private void Start()
         {
+            if (SunDashFixedCreditsPlugin.HatSprite == null) return;
+
             var canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 500;
@@ -88,16 +90,19 @@ namespace SunDash.FixedCredits
             var rect = iconObject.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = new Vector2(1f, 0f);
             rect.pivot = new Vector2(1f, 0f);
-            rect.anchoredPosition = new Vector2(-20f, 18f);
-            rect.sizeDelta = new Vector2(92f, 58f);
+            rect.anchoredPosition = new Vector2(-22f, 18f);
+            rect.sizeDelta = new Vector2(108f, 96f);
         }
     }
 
     public sealed class EndGameCreditToast : MonoBehaviour
     {
         public EndGameCreditToast(IntPtr ptr) : base(ptr) { }
+
         private float elapsed;
         private CanvasGroup group;
+        private bool panelCreated;
+        private const float Delay = 2f;
         private const float Duration = 3f;
         private const float Fade = 0.35f;
 
@@ -114,37 +119,52 @@ namespace SunDash.FixedCredits
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
+        }
+
+        private void CreatePanel()
+        {
+            if (panelCreated) return;
+            panelCreated = true;
 
             var panel = new GameObject("SunDashEndGameCreditPanel");
             panel.transform.SetParent(transform, false);
             var background = panel.AddComponent<Image>();
-            background.color = new Color(0.035f, 0.055f, 0.085f, 0.88f);
+            background.color = new Color(0.025f, 0.045f, 0.075f, 0.94f);
             background.raycastTarget = false;
+
+            var outline = panel.AddComponent<Outline>();
+            outline.effectColor = new Color(0f, 0.92f, 1f, 1f);
+            outline.effectDistance = new Vector2(3f, 3f);
+            outline.useGraphicAlpha = true;
+
             var panelRect = panel.GetComponent<RectTransform>();
             panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 0.5f);
             panelRect.pivot = new Vector2(0.5f, 0.5f);
             panelRect.anchoredPosition = Vector2.zero;
-            panelRect.sizeDelta = new Vector2(310f, 72f);
+            panelRect.sizeDelta = new Vector2(390f, 92f);
 
-            var iconObject = new GameObject("SunDashEndGameCreditHat");
-            iconObject.transform.SetParent(panel.transform, false);
-            var icon = iconObject.AddComponent<Image>();
-            icon.sprite = SunDashFixedCreditsPlugin.HatSprite;
-            icon.preserveAspect = true;
-            icon.raycastTarget = false;
-            var iconRect = iconObject.GetComponent<RectTransform>();
-            iconRect.anchorMin = new Vector2(0f, 0.5f);
-            iconRect.anchorMax = new Vector2(0f, 0.5f);
-            iconRect.pivot = new Vector2(0f, 0.5f);
-            iconRect.anchoredPosition = new Vector2(12f, 0f);
-            iconRect.sizeDelta = new Vector2(68f, 48f);
+            if (SunDashFixedCreditsPlugin.HatSprite != null)
+            {
+                var iconObject = new GameObject("SunDashEndGameCreditHat");
+                iconObject.transform.SetParent(panel.transform, false);
+                var icon = iconObject.AddComponent<Image>();
+                icon.sprite = SunDashFixedCreditsPlugin.HatSprite;
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                var iconRect = iconObject.GetComponent<RectTransform>();
+                iconRect.anchorMin = new Vector2(0f, 0.5f);
+                iconRect.anchorMax = new Vector2(0f, 0.5f);
+                iconRect.pivot = new Vector2(0f, 0.5f);
+                iconRect.anchoredPosition = new Vector2(12f, 0f);
+                iconRect.sizeDelta = new Vector2(82f, 76f);
+            }
 
             var textObject = new GameObject("SunDashEndGameCreditText");
             textObject.transform.SetParent(panel.transform, false);
             var text = textObject.AddComponent<Text>();
             text.text = "Feito por Dash";
             text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            text.fontSize = 22;
+            text.fontSize = 25;
             text.fontStyle = FontStyle.Bold;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = new Color(0.92f, 0.98f, 1f, 1f);
@@ -152,16 +172,26 @@ namespace SunDash.FixedCredits
             var textRect = textObject.GetComponent<RectTransform>();
             textRect.anchorMin = new Vector2(0f, 0f);
             textRect.anchorMax = new Vector2(1f, 1f);
-            textRect.offsetMin = new Vector2(82f, 0f);
-            textRect.offsetMax = new Vector2(-8f, 0f);
+            textRect.offsetMin = new Vector2(98f, 0f);
+            textRect.offsetMax = new Vector2(-12f, 0f);
         }
 
         private void Update()
         {
             elapsed += Time.unscaledDeltaTime;
-            if (elapsed >= Duration) { Destroy(gameObject); return; }
-            var remaining = Duration - elapsed;
-            if (group != null && remaining < Fade) group.alpha = Mathf.Clamp01(remaining / Fade);
+            if (elapsed < Delay) return;
+            if (!panelCreated) CreatePanel();
+
+            var visibleElapsed = elapsed - Delay;
+            if (visibleElapsed >= Duration)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            var remaining = Duration - visibleElapsed;
+            if (group != null && remaining < Fade)
+                group.alpha = Mathf.Clamp01(remaining / Fade);
         }
     }
 
