@@ -486,6 +486,8 @@ class GameManager {
         catch (error) { return { status: "loader-install-failed", source: game.source, message: error.message || "Não foi possível instalar o BepInEx nesta instalação." }; }
       }
       if (cancelled()) return cancelled();
+      // Do not leave the loader enabled after prior sessions or an interrupted launch.
+      await this.setDoorstopEnabled(game, false);
       let credits;
       try {
         credits = await this.installBuiltinCreditPlugins(game);
