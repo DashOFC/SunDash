@@ -222,15 +222,17 @@ class GameManager {
   async setDoorstopEnabled(game, enabled) {
     if (!game || !game.root) return false;
     const configPath = path.join(game.root, "doorstop_config.ini");
-    let config = await fsp.readFile(configPath, "utf8").catch(() => "");
+    const config = await fsp.readFile(configPath, "utf8").catch(() => "");
     if (!config) return false;
-    const section = config.match(/^\[UnityDoorstop\]([\s\S]*?)(?=^\[|\s*$)/im);
-    if (!section) return false;
-    const updatedSection = section[0].match(/^\s*enabled\s*=/im)
-      ? section[0].replace(/(^\s*enabled\s*=\s*)(?:true|false)/im, "$1" + (enabled ? "true" : "false"))
-      : section[0].replace(/^\[UnityDoorstop\]\s*$/im, "[UnityDoorstop]\nenabled = " + (enabled ? "true" : "false"));
-    config = config.replace(section[0], updatedSection);
-    await fsp.writeFile(configPath, config, "utf8");
+    const lines = config.split(/\r?\n/);
+    const sectionStart = lines.findIndex(line => /^\s*\[UnityDoorstop\]\s*$/i.test(line));
+    if (sectionStart < 0) return false;
+    let sectionEnd = lines.findIndex((line, index) => index > sectionStart && /^\s*\[[^\]]+\]\s*$/.test(line));
+    if (sectionEnd < 0) sectionEnd = lines.length;
+    const enabledLine = lines.findIndex((line, index) => index > sectionStart && index < sectionEnd && /^\s*enabled\s*=/i.test(line));
+    if (enabledLine >= 0) lines[enabledLine] = lines[enabledLine].replace(/^(\s*enabled\s*=\s*).*/i, "$1" + (enabled ? "true" : "false"));
+    else lines.splice(sectionStart + 1, 0, "enabled = " + (enabled ? "true" : "false"));
+    await fsp.writeFile(configPath, lines.join("\n"), "utf8");
     return true;
   }
   async disableDoorstopForAllInstallations() {
