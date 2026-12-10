@@ -17,11 +17,40 @@ namespace SunDash.FixedCredits
 
         public override void Load()
         {
+            if (!ConsumeLauncherAuthorization())
+            {
+                Log.LogInfo("Créditos do SunDash inativos: Among Us não foi iniciado pelo launcher.");
+                return;
+            }
+
             hatSprite = LoadHatSprite();
             ClassInjector.RegisterTypeInIl2Cpp<CreditOverlay>();
             ClassInjector.RegisterTypeInIl2Cpp<EndGameCreditToast>();
             new Harmony("com.dash.sundash.fixedcredits").PatchAll();
-            Log.LogInfo("Créditos Feito por Dash carregados (PC).");
+            Log.LogInfo("Créditos Feito por Dash autorizados pelo SunDash (PC).");
+        }
+
+        private static bool ConsumeLauncherAuthorization()
+        {
+            string marker = Path.Combine(
+                Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty,
+                ".sundash-launch-credit");
+
+            try
+            {
+                if (!File.Exists(marker)) return false;
+                string value = File.ReadAllText(marker).Trim();
+                File.Delete(marker);
+
+                if (!long.TryParse(value, out long issuedAt)) return false;
+                long age = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - issuedAt;
+                return age >= 0 && age <= 60000;
+            }
+            catch
+            {
+                try { if (File.Exists(marker)) File.Delete(marker); } catch { }
+                return false;
+            }
         }
 
         private static Sprite LoadHatSprite()

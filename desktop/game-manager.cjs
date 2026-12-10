@@ -547,6 +547,15 @@ class GameManager {
   }
   async launchDetectedGame(game, message, showBepInExConsole = false) {
     let initialLogMtime = 0;
+    // One-shot authorization consumed by SunDashFixedCredits.dll at game startup.
+    // A direct Steam/Epic/Xbox launch will not have this marker, so credits stay hidden.
+    const creditMarker = path.join(game.root || "", "BepInEx", "plugins", ".sundash-launch-credit");
+    try {
+      await fsp.mkdir(path.dirname(creditMarker), { recursive: true });
+      await fsp.writeFile(creditMarker, String(Date.now()), "utf8");
+    } catch (_) {
+      // The game can still launch; the credits plugin will remain inactive.
+    }
     if (showBepInExConsole) {
       try { initialLogMtime = fs.statSync(path.join(game.root || "", "BepInEx", "LogOutput.log")).mtimeMs; } catch (_) {}
       await this.openBepInExConsole(game);
