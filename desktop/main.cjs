@@ -152,6 +152,8 @@ ipcMain.handle("sundash:open-innersloth-accounts", () => shell.openExternal("htt
 
 app.whenReady().then(() => {
   gameManager = new GameManager({ app, shell, dialog, onLoaderDownloadStatus: (status) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("sundash:bepinex-download-status", status); } });
+  // Recover from an interrupted previous session: Steam must remain vanilla by default.
+  gameManager.disableDoorstopForAllInstallations().catch(() => {});
   Menu.setApplicationMenu(null);
   createWindow();
   gameManager.preloadBepInEx().catch(() => {});

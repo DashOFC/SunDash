@@ -219,6 +219,32 @@ class GameManager {
     const preferred = chooseGameInstallation(unique, prefs.preferredSource) || null;
     return { installed: unique, selected: preferred ? preferred.source : null, selectedLabel: preferred ? preferred.label : "Não encontrado", gameFound: Boolean(preferred), version: preferred ? preferred.version : "", canInstallMods: Boolean(preferred && preferred.canInstallMods), message: preferred ? (preferred.canInstallMods ? "Among Us detectado e a pasta permite instalação do loader." : "Among Us detectado, mas a pasta protegida/sem permissão não permite instalar mods automaticamente.") : "Among Us não foi encontrado nas bibliotecas Steam, Epic Games ou Xbox/Microsoft Store." };
   }
+  async setDoorstopEnabled(game, enabled) {
+    if (!game || !game.root) return false;
+    const configPath = path.join(game.root, "doorstop_config.ini");
+    const config = await fsp.readFile(configPath, "utf8").catch(() => "");
+    if (!config) return false;
+    const lines = config.split(/\r?\n/);
+    const sectionStart = lines.findIndex(line => /^\s*\[UnityDoorstop\]\s*$/i.test(line));
+    if (sectionStart < 0) return false;
+    let sectionEnd = lines.findIndex((line, index) => index > sectionStart && /^\s*\[[^\]]+\]\s*$/.test(line));
+    if (sectionEnd < 0) sectionEnd = lines.length;
+    const enabledLine = lines.findIndex((line, index) => index > sectionStart && index < sectionEnd && /^\s*enabled\s*=/i.test(line));
+    if (enabledLine >= 0) lines[enabledLine] = lines[enabledLine].replace(/^(\s*enabled\s*=\s*).*/i, "$1" + (enabled ? "true" : "false"));
+    else lines.splice(sectionStart + 1, 0, "enabled = " + (enabled ? "true" : "false"));
+    await fsp.writeFile(configPath, lines.join("\n"), "utf8");
+    return true;
+  }
+  async disableDoorstopForAllInstallations() {
+    const info = await this.detectInstallations();
+    const results = [];
+    for (const game of info.installed) {
+      if (!game.root) continue;
+      const changed = await this.setDoorstopEnabled(game, false).catch(() => false);
+      results.push({ source: game.source, disabled: changed });
+    }
+    return results;
+  }
   getLoaderStatusFor(game) {
     const root = game.root || (game.exe ? path.dirname(game.exe) : ""), core = path.join(root, "BepInEx", "core");
     const components = [
@@ -329,6 +355,8 @@ class GameManager {
           else throw error;
         }
       }
+      // Keep Doorstop disabled outside the short launcher-controlled startup window.
+      await this.setDoorstopEnabled(game, false);
       const verified = this.getLoaderStatusFor(game);
       if (!verified.ready) throw new Error("Não foi possível completar o BepInEx nesta instalação. Alguns arquivos existentes podem estar incompletos; confira o diagnóstico do jogo.");
       return { status: "installed", message: "BepInEx IL2CPP x64 verificado. " + copied + " arquivo(s) instalado(s) e " + preserved + " arquivo(s) existente(s) preservado(s). O primeiro início pode demorar enquanto o loader prepara os arquivos.", components: verified.components };
@@ -458,6 +486,8 @@ class GameManager {
         catch (error) { return { status: "loader-install-failed", source: game.source, message: error.message || "Não foi possível instalar o BepInEx nesta instalação." }; }
       }
       if (cancelled()) return cancelled();
+      // Do not leave the loader enabled after prior sessions or an interrupted launch.
+      await this.setDoorstopEnabled(game, false);
       let credits;
       try {
         credits = await this.installBuiltinCreditPlugins(game);
@@ -547,10 +577,10 @@ class GameManager {
   }
   async launchDetectedGame(game, message, showBepInExConsole = false) {
     let initialLogMtime = 0;
-    if (showBepInExConsole) {
-      try { initialLogMtime = fs.statSync(path.join(game.root || "", "BepInEx", "LogOutput.log")).mtimeMs; } catch (_) {}
-      await this.openBepInExConsole(game);
-    }
+    try { initialLogMtime = fs.statSync(path.join(game.root || "", "BepInEx", "LogOutput.log")).mtimeMs; } catch (_) {}
+    const doorstopActivated = await this.setDoorstopEnabled(game, true);
+    if (!doorstopActivated) return { status: "loader-config-error", message: "Não consegui ativar o carregador de mods temporariamente. A configuração doorstop_config.ini não foi alterada." };
+    if (showBepInExConsole) await this.openBepInExConsole(game);
     let launchResult = null;
     if (game.source === "steam" && game.steamExe && exists(game.steamExe)) {
       const child = spawn(game.steamExe, ["-applaunch", GAME_APP_ID], { detached: true, stdio: "ignore", cwd: path.dirname(game.steamExe), windowsHide: false });
@@ -564,14 +594,22 @@ class GameManager {
       const child = spawn(game.exe, [], { detached: true, stdio: "ignore", cwd: game.root, windowsHide: false });
       child.unref(); launchResult = { status: "opened", source: game.source, message: message + " Abrindo o executável detectado." };
     }
-    if (!launchResult) return { status: "not-launchable", source: game.source, message: "A instalação foi detectada, mas não encontrei um comando de inicialização válido para esta cópia." };
-    if (showBepInExConsole) {
-      const startup = await this.waitForBepInExLog(game, 35000, initialLogMtime);
-      if (startup.status === "cancelled") return startup;
-      launchResult.message += startup.status === "loader-log-detected"
-        ? " O registro do BepInEx começou a ser atualizado; confira a janela de console."
-        : " O jogo foi solicitado, mas o log do BepInEx ainda não apareceu. Confira a janela de console.";
+    if (!launchResult) {
+      await this.setDoorstopEnabled(game, false).catch(() => {});
+      return { status: "not-launchable", source: game.source, message: "A instalação foi detectada, mas não encontrei um comando de inicialização válido para esta cópia." };
     }
+    // Keep Doorstop enabled until BepInEx has loaded into this game process.
+    const startup = await this.waitForBepInExLog(game, 35000, initialLogMtime);
+    if (startup.status === "cancelled") {
+      await this.setDoorstopEnabled(game, false).catch(() => {});
+      return startup;
+    }
+    // BepInEx is resident in the running process now; disable it on disk so
+    // a later direct Steam launch starts vanilla.
+    await this.setDoorstopEnabled(game, false).catch(() => {});
+    launchResult.message += startup.status === "loader-log-detected"
+      ? " O BepInEx carregou nesta sessão; o carregador foi desativado para as próximas aberturas pela Steam."
+      : " O log do BepInEx não apareceu dentro do prazo; o carregador foi desativado para proteger a próxima abertura pela Steam.";
     return launchResult;
   }
   async exportDiagnostics(parentWindow) {
