@@ -1,6 +1,7 @@
 package com.dash.sundash
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,11 +20,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-// Tela de carregamento (paisagem) mostrada ao clicar em Iniciar.
+// Tela de carregamento (paisagem). Ao terminar, abre o Among Us dentro do Sundash.
 class LoadingActivity : ComponentActivity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
@@ -41,21 +41,18 @@ class LoadingActivity : ComponentActivity() {
 @Composable
 fun Carregando(nome: String, dlls: List<File>) {
     val ctx = LocalContext.current
-    val escopo = rememberCoroutineScope()
     var etapa by remember { mutableStateOf(0) }
     var resultado by remember { mutableStateOf("") }
     var detalhe by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("") }
-    var ocupado by remember { mutableStateOf(false) }
     var log by remember { mutableStateOf("") }
-    var copia by remember { mutableStateOf(DashKore.copiaInstalada(ctx)) }
 
     LaunchedEffect(Unit) {
         delay(1200); etapa = 1
-        resultado = withContext(Dispatchers.IO) { DashKore.launch(ctx, dlls) { detalhe = it } }.second
+        val r = withContext(Dispatchers.IO) { DashKore.launch(ctx, dlls) { detalhe = it } }
+        resultado = r.second
         etapa = 2
+        if (r.first) ctx.startActivity(Intent(ctx, GameActivity::class.java))
     }
-    LaunchedEffect(Unit) { while (true) { copia = DashKore.copiaInstalada(ctx); delay(2000) } }
 
     Box(Modifier.fillMaxSize().background(Navy), contentAlignment = Alignment.Center) {
         Column(
@@ -81,38 +78,14 @@ fun Carregando(nome: String, dlls: List<File>) {
                 }
                 else -> {
                     Text(resultado, color = Soft)
-                    Spacer(Modifier.height(10.dp))
-                    if (status.isNotBlank()) {
-                        Text(status, color = Orange)
-                        Spacer(Modifier.height(6.dp))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = {
-                            ctx.startActivity(android.content.Intent(ctx, GameActivity::class.java))
-                        }) { Text("Abrir Among Us no Sundash") }
-                        TextButton(onClick = { log = DashKore.ultimoLog(ctx) }) { Text("Ver log do jogo") }
-                    }
                     if (log.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
                         Text(log, color = Soft, style = MaterialTheme.typography.bodySmall)
                     }
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (copia) Button(onClick = { DashKore.abrirCopia(ctx) }) { Text("Abrir Among Us do Sundash") }
-                        Button(enabled = !ocupado, onClick = {
-                            ocupado = true
-                            status = "Preparando a cópia…"
-                            escopo.launch {
-                                val erro = withContext(Dispatchers.IO) { DashKore.criarCopia(ctx) { status = it } }
-                                status = erro ?: "Confirme a instalação na tela do Android."
-                                ocupado = false
-                            }
-                        }) { Text(if (copia) "Atualizar cópia" else "Instalar cópia modificada") }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick = {
-                            val i = ctx.packageManager.getLaunchIntentForPackage(DashKore.AMONG_US)
-                            if (i != null) ctx.startActivity(i)
-                        }) { Text("Abrir original (sem mods)") }
+                        Button(onClick = { ctx.startActivity(Intent(ctx, GameActivity::class.java)) }) { Text("Abrir o jogo") }
+                        TextButton(onClick = { log = DashKore.ultimoLog(ctx) }) { Text("Ver log do jogo") }
                         TextButton(onClick = { (ctx as Activity).finish() }) { Text("Voltar") }
                     }
                 }
