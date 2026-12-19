@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.res.AssetManager
 import android.content.res.Configuration
+import android.content.res.Resources
+import android.util.DisplayMetrics
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
@@ -44,6 +46,14 @@ class GameActivity : Activity() {
     }
 
     override fun getAssets(): AssetManager = gameAssets ?: super.getAssets()
+
+    // O Unity procura textos (ex.: game_view_content_description) nos recursos do próprio Among Us.
+    private var recursos: Resources? = null
+    override fun getResources(): Resources {
+        val base = super.getResources()
+        val a = gameAssets ?: return base
+        return recursos ?: JogoResources(a, base.displayMetrics, base.configuration, DashKore.AMONG_US).also { recursos = it }
+    }
 
     private fun passo(m: String) {
         try { File(filesDir, "dashkore.log").appendText(m + "\n") } catch (e: Exception) { }
@@ -100,7 +110,7 @@ class GameActivity : Activity() {
         val am = AssetManager::class.java.getDeclaredConstructor().newInstance()
         val add = AssetManager::class.java.getDeclaredMethod("addAssetPath", String::class.java)
         add.isAccessible = true
-        for (p in listOf(packageResourcePath, j.apk) + j.splits) add.invoke(am, p)
+        for (p in listOf(j.apk) + j.splits) add.invoke(am, p)
         return am
     }
 
@@ -179,5 +189,14 @@ class GameActivity : Activity() {
         }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(bt); addView(tv) }
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#12122A")); addView(col) })
+    }
+}
+
+/** Recursos do jogo: procura também no pacote do Among Us quando o Unity pede pelo nome do Sundash. */
+@Suppress("DEPRECATION")
+class JogoResources(a: AssetManager, m: DisplayMetrics, c: Configuration, private val pacote: String) : Resources(a, m, c) {
+    override fun getIdentifier(name: String?, defType: String?, defPackage: String?): Int {
+        val r = super.getIdentifier(name, defType, defPackage)
+        return if (r != 0) r else super.getIdentifier(name, defType, pacote)
     }
 }
