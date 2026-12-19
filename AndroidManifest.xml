@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <queries>
         <package android:name="com.innersloth.spacemafia"/>
         <package android:name="com.dashofc.sundashamong1"/>
     </queries>
-    <application android:label="Sundash" android:icon="@drawable/logo" android:theme="@style/Theme.Sundash">
+    <application android:label="Sundash" android:icon="@drawable/logo" android:theme="@style/Theme.Sundash"
+        android:largeHeap="true">
+        <meta-data android:name="unity.splash-mode" android:value="0"/>
+        <meta-data android:name="unity.splash-enable" android:value="False"/>
+        <meta-data android:name="unity.launch-fullscreen" android:value="True"/>
+        <meta-data android:name="unity.allow-resizable-window" android:value="False"/>
+        <meta-data android:name="unity.render-outside-safearea" android:value="True"/>
+        <meta-data android:name="notch.config" android:value="portrait|landscape"/>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -15,6 +24,13 @@
         </activity>
         <activity android:name=".LoadingActivity" android:exported="false"
             android:screenOrientation="sensorLandscape"/>
+        <activity android:name=".GameActivity" android:exported="false"
+            android:process=":game"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:launchMode="singleTask"
+            android:hardwareAccelerated="false"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"/>
         <receiver android:name=".InstalarReceiver" android:exported="false"/>
     </application>
 </manifest>
