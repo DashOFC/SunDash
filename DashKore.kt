@@ -106,10 +106,16 @@ object DashKore {
 
     private fun logcat(): String {
         try {
-            val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "600", "-v", "brief"))
-            val chaves = listOf("Unity", "libc", "AndroidRuntime", "DEBUG", "il2cpp", "libunity", "FATAL", "Fatal signal", "dashkore")
-            return p.inputStream.bufferedReader().readLines()
-                .filter { l -> chaves.any { l.contains(it) } }.takeLast(25).joinToString("\n")
+            val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "1500", "-v", "brief"))
+            val todas = p.inputStream.bufferedReader().readLines()
+            // Mensagem de aborto do Android (diz exatamente qual referência JNI estava inválida).
+            val aborto = todas.filter {
+                it.contains("Abort message") || it.contains("JNI DETECTED") || it.contains("invalid jobject") ||
+                    it.contains("use of") || it.startsWith("F/art") || it.startsWith("E/art") || it.contains("Fatal signal")
+            }.takeLast(8)
+            val chaves = listOf("Unity", "AndroidRuntime", "il2cpp", "libunity", "FATAL", "dashkore")
+            val resto = todas.filter { l -> chaves.any { l.contains(it) } }.takeLast(8)
+            return (aborto + resto).joinToString("\n")
         } catch (ex: Exception) { return "" }
     }
 
