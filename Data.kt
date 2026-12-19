@@ -1,6 +1,8 @@
 package com.dash.sundash
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -32,6 +34,17 @@ class Storage(ctx: Context) {
     }
 
     fun dll(id: String) = File(modsDir, "$id.dll")
+    // Importa uma DLL escolhida pelo usuário (provisório). Devolve o id do mod ou null.
+    fun importDll(ctx: Context, uri: Uri): String? {
+        try {
+            val nome = ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: return null
+            if (!nome.endsWith(".dll", true)) return null
+            val id = "custom-" + nome.dropLast(4).replace(Regex("[^A-Za-z0-9._-]"), "_")
+            ctx.contentResolver.openInputStream(uri)?.use { i -> dll(id).outputStream().use { i.copyTo(it) } } ?: return null
+            return id
+        } catch (e: Exception) { return null }
+    }
     fun installed(id: String) = dll(id).exists()
     fun remove(id: String) { dll(id).delete() }
     // Só aceita DLL.
