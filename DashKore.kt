@@ -10,11 +10,15 @@ object DashKore {
 
     data class Jogo(val versao: String, val apk: String, val splits: List<String>)
 
-    fun detectar(ctx: Context): Jogo? = try {
-        val info = ctx.packageManager.getPackageInfo(AMONG_US, 0)
-        val app = info.applicationInfo ?: return null
-        Jogo(info.versionName ?: "?", app.sourceDir, app.splitSourceDirs?.toList() ?: emptyList())
-    } catch (e: PackageManager.NameNotFoundException) { null }
+    fun detectar(ctx: Context): Jogo? {
+        try {
+            val info = ctx.packageManager.getPackageInfo(AMONG_US, 0)
+            val app = info.applicationInfo ?: return null
+            return Jogo(info.versionName ?: "?", app.sourceDir, app.splitSourceDirs?.toList() ?: emptyList())
+        } catch (e: PackageManager.NameNotFoundException) {
+            return null
+        }
+    }
 
     /** Devolve (sucesso, mensagem). Etapa 1: só detecta o jogo; a injeção do BepInEx vem na próxima. */
     fun launch(ctx: Context, dlls: List<File>): Pair<Boolean, String> {
