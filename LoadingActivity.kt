@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -38,32 +41,67 @@ class LoadingActivity : ComponentActivity() {
 @Composable
 fun Carregando(nome: String, dlls: List<File>) {
     val ctx = LocalContext.current
+    val escopo = rememberCoroutineScope()
     var etapa by remember { mutableStateOf(0) }
     var resultado by remember { mutableStateOf("") }
     var detalhe by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var ocupado by remember { mutableStateOf(false) }
+    var copia by remember { mutableStateOf(DashKore.copiaInstalada(ctx)) }
+
     LaunchedEffect(Unit) {
         delay(1200); etapa = 1
         resultado = withContext(Dispatchers.IO) { DashKore.launch(ctx, dlls) { detalhe = it } }.second
         etapa = 2
     }
+    LaunchedEffect(Unit) { while (true) { copia = DashKore.copiaInstalada(ctx); delay(2000) } }
+
     Box(Modifier.fillMaxSize().background(Navy), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-            Image(painterResource(R.drawable.logo), null, Modifier.size(110.dp))
-            Spacer(Modifier.height(8.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp)
+        ) {
+            Image(painterResource(R.drawable.logo), null, Modifier.size(80.dp))
+            Spacer(Modifier.height(6.dp))
             Text("SUNDASH", color = Orange, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineMedium)
             if (nome.isNotBlank()) Text(nome, color = Soft)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
             when (etapa) {
-                0 -> { CircularProgressIndicator(color = Orange); Spacer(Modifier.height(10.dp)); Text("Carregando mods… (${dlls.size})") }
-                1 -> { CircularProgressIndicator(color = Orange); Spacer(Modifier.height(10.dp)); Text("Iniciando Among Us…"); if (detalhe.isNotBlank()) Text(detalhe, color = Soft) }
+                0 -> {
+                    CircularProgressIndicator(color = Orange)
+                    Spacer(Modifier.height(10.dp))
+                    Text("Carregando mods… (${dlls.size})")
+                }
+                1 -> {
+                    CircularProgressIndicator(color = Orange)
+                    Spacer(Modifier.height(10.dp))
+                    Text("Iniciando Among Us…")
+                    if (detalhe.isNotBlank()) Text(detalhe, color = Soft)
+                }
                 else -> {
                     Text(resultado, color = Soft)
                     Spacer(Modifier.height(10.dp))
+                    if (status.isNotBlank()) {
+                        Text(status, color = Orange)
+                        Spacer(Modifier.height(6.dp))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = {
+                        if (copia) Button(onClick = { DashKore.abrirCopia(ctx) }) { Text("Abrir Among Us do Sundash") }
+                        Button(enabled = !ocupado, onClick = {
+                            ocupado = true
+                            status = "Preparando a cópia…"
+                            escopo.launch {
+                                val erro = withContext(Dispatchers.IO) { DashKore.criarCopia(ctx) { status = it } }
+                                status = erro ?: "Confirme a instalação na tela do Android."
+                                ocupado = false
+                            }
+                        }) { Text(if (copia) "Atualizar cópia" else "Instalar cópia modificada") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(onClick = {
                             val i = ctx.packageManager.getLaunchIntentForPackage(DashKore.AMONG_US)
                             if (i != null) ctx.startActivity(i)
-                        }) { Text("Abrir Among Us (sem mods)") }
+                        }) { Text("Abrir original (sem mods)") }
                         TextButton(onClick = { (ctx as Activity).finish() }) { Text("Voltar") }
                     }
                 }
