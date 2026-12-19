@@ -59,7 +59,13 @@ fun Carregando(nome: String, dlls: List<File>) {
                 else -> {
                     Text(resultado, color = Soft)
                     Spacer(Modifier.height(10.dp))
-                    Button(onClick = { (ctx as Activity).finish() }) { Text("Voltar") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = {
+                            val i = ctx.packageManager.getLaunchIntentForPackage(DashKore.AMONG_US)
+                            if (i != null) ctx.startActivity(i)
+                        }) { Text("Abrir Among Us (sem mods)") }
+                        TextButton(onClick = { (ctx as Activity).finish() }) { Text("Voltar") }
+                    }
                 }
             }
         }
