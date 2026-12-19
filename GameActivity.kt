@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -32,6 +33,11 @@ class GameActivity : Activity() {
     private var player: Any? = null
     private val falhas = StringBuilder()
 
+    // Configurações do manifesto do Among Us original (o Unity lê isso de getApplicationInfo().metaData).
+    private val metaJogo: Bundle? by lazy {
+        try { packageManager.getApplicationInfo(DashKore.AMONG_US, PackageManager.GET_META_DATA).metaData } catch (e: Exception) { null }
+    }
+
     override fun getPackageCodePath(): String = jogo?.apk ?: super.getPackageCodePath()
 
     override fun getApplicationInfo(): ApplicationInfo {
@@ -42,6 +48,8 @@ class GameActivity : Activity() {
         ai.publicSourceDir = j.apk
         ai.splitSourceDirs = j.splits.toTypedArray()
         ai.splitPublicSourceDirs = j.splits.toTypedArray()
+        ai.nativeLibraryDir = File(DashKore.pastaDoJogo(this), "lib").absolutePath
+        metaJogo?.let { ai.metaData = it }
         return ai
     }
 
@@ -77,6 +85,7 @@ class GameActivity : Activity() {
         passo("2 procurando o Among Us")
         val j = DashKore.detectar(this) ?: throw IllegalStateException("Among Us não instalado")
         jogo = j
+        passo("   metadados do jogo: " + (metaJogo?.keySet()?.joinToString().orEmpty()))
         passo("3 montando os assets do jogo")
         gameAssets = criarAssets(j)
         val pasta = DashKore.pastaDoJogo(this)
