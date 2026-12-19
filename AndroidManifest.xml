@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <queries>
         <package android:name="com.innersloth.spacemafia"/>
+        <package android:name="com.dashofc.sundashamong1"/>
     </queries>
     <application android:label="Sundash" android:icon="@drawable/logo" android:theme="@style/Theme.Sundash">
         <activity android:name=".MainActivity" android:exported="true">
@@ -13,5 +15,6 @@
         </activity>
         <activity android:name=".LoadingActivity" android:exported="false"
             android:screenOrientation="sensorLandscape"/>
+        <receiver android:name=".InstalarReceiver" android:exported="false"/>
     </application>
 </manifest>
