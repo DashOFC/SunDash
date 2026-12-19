@@ -62,6 +62,11 @@ class GameActivity : Activity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
         File(filesDir, "dashkore.log").delete()
+        val antigo = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            passo("CRASH na thread " + t.name + ": " + e.stackTraceToString().take(1800))
+            antigo?.uncaughtException(t, e)
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         try { iniciar() } catch (e: Throwable) { passo("ERRO: $e"); erro(e) }
     }
@@ -166,11 +171,14 @@ class GameActivity : Activity() {
         } catch (e: Throwable) { passo("$nome: $e") }
     }
 
-    override fun onResume() { super.onResume(); chamar("resume") }
-    override fun onPause() { chamar("pause"); super.onPause() }
+    override fun onStart() { super.onStart(); passo("onStart"); chamar("start"); chamar("onStart") }
+    override fun onStop() { passo("onStop"); chamar("stop"); chamar("onStop"); super.onStop() }
+    override fun onResume() { super.onResume(); passo("onResume"); chamar("resume") }
+    override fun onPause() { passo("onPause"); chamar("pause"); super.onPause() }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); chamar("windowFocusChanged", hasFocus) }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); chamar("configurationChanged", newConfig) }
     override fun onDestroy() {
+        passo("onDestroy")
         chamar("destroy")
         super.onDestroy()
         android.os.Process.killProcess(android.os.Process.myPid())
