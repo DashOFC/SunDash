@@ -40,10 +40,13 @@ jobs:
               implementation("androidx.compose.material3:material3")
               implementation("androidx.compose.ui:ui")
               implementation("androidx.activity:activity-compose:1.9.0")
+              implementation("com.android.tools.build:apksig:8.5.2")
+              implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
           }
           EOF
           [ -f AndroidManifest.xml ] && cp AndroidManifest.xml app/src/main/AndroidManifest.xml || true
           for f in *.kt; do [ -f "$f" ] && cp "$f" app/src/main/java/com/dash/sundash/ || true; done
+          rm -f app/src/main/java/com/dash/sundash/GameActivity.kt
           [ -f themes.xml ] && cp themes.xml app/src/main/res/values/themes.xml || true
           [ -f logo.png ] && cp logo.png app/src/main/res/drawable-nodpi/logo.png || true
           find app -type f
