@@ -133,6 +133,6 @@ object DashKore {
             "global-metadata.dat: ${mb(meta)} · DLLs no perfil: ${dlls.size}."
         if (!il2cpp.exists() || !meta.exists())
             return false to "$relatorio Faltam arquivos do jogo (precisa ser a versão IL2CPP de 64 bits)."
-        return false to "$relatorio Jogo preparado. Falta o carregador de mods (BepInEx + .NET), próxima etapa."
+        return true to "$relatorio Jogo preparado."
     }
 }
