@@ -1,6 +1,9 @@
 package com.dash.sundash
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,6 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,12 +52,25 @@ fun Carregando(nome: String, dlls: List<File>) {
     var detalhe by remember { mutableStateOf("") }
     var log by remember { mutableStateOf("") }
 
+    var aberto by remember { mutableStateOf(false) }
+    val dono = LocalLifecycleOwner.current
+    DisposableEffect(dono) {
+        val obs = LifecycleEventObserver { _, ev ->
+            // Voltou para esta tela depois de abrir o jogo: mostra o diagnóstico automaticamente.
+            if (ev == Lifecycle.Event.ON_RESUME && aberto) {
+                Thread { val d = DashKore.diagnostico(ctx); (ctx as Activity).runOnUiThread { log = d } }.start()
+            }
+        }
+        dono.lifecycle.addObserver(obs)
+        onDispose { dono.lifecycle.removeObserver(obs) }
+    }
+
     LaunchedEffect(Unit) {
         delay(1200); etapa = 1
         val r = withContext(Dispatchers.IO) { DashKore.launch(ctx, dlls) { detalhe = it } }
         resultado = r.second
         etapa = 2
-        if (r.first) ctx.startActivity(Intent(ctx, GameActivity::class.java))
+        if (r.first) { aberto = true; ctx.startActivity(Intent(ctx, GameActivity::class.java)) }
     }
 
     Box(Modifier.fillMaxSize().background(Navy), contentAlignment = Alignment.Center) {
@@ -84,8 +103,12 @@ fun Carregando(nome: String, dlls: List<File>) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { ctx.startActivity(Intent(ctx, GameActivity::class.java)) }) { Text("Abrir o jogo") }
-                        TextButton(onClick = { log = DashKore.ultimoLog(ctx) }) { Text("Ver log do jogo") }
+                        Button(onClick = { aberto = true; ctx.startActivity(Intent(ctx, GameActivity::class.java)) }) { Text("Abrir o jogo") }
+                        TextButton(onClick = { log = DashKore.diagnostico(ctx) }) { Text("Ver log do jogo") }
+                        if (log.isNotBlank()) TextButton(onClick = {
+                            (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                                .setPrimaryClip(ClipData.newPlainText("log", log))
+                        }) { Text("Copiar log") }
                         TextButton(onClick = { (ctx as Activity).finish() }) { Text("Voltar") }
                     }
                 }
