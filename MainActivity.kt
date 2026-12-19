@@ -98,9 +98,7 @@ fun Profiles(st: Storage) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             if (!st.loggedIn()) { Toast.makeText(ctx, "Faça login em Configurações", Toast.LENGTH_SHORT).show(); return@Button }
-                            val dlls = p.mods.map { st.dll(it) }.filter { it.exists() }
-                            if (!DashKore.launch(ctx, p, dlls, st.loginUrl()!!))
-                                Toast.makeText(ctx, "DashKore ainda não conectado", Toast.LENGTH_SHORT).show()
+                            ctx.startActivity(Intent(ctx, LoadingActivity::class.java).putExtra("perfil", p.id))
                         }) { Text("Iniciar") }
                         Button(onClick = { alvo = p.id; picker.launch(arrayOf("*/*")) }) { Text("+ DLL") }
                         TextButton(onClick = { list = list - p; st.saveProfiles(list) }) { Text("Excluir") }
