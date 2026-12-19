@@ -8,6 +8,8 @@ import java.util.zip.ZipFile
 /** DashKore: motor do Sundash. Etapa 2: detectar o Among Us e extrair as bibliotecas do jogo. */
 object DashKore {
     const val AMONG_US = "com.innersloth.spacemafia"
+    // Nome da cópia modificada: precisa ter o mesmo tamanho (25 letras) do original.
+    const val COPIA = "com.dashofc.sundashamong1"
 
     data class Jogo(val versao: String, val apk: String, val splits: List<String>)
 
@@ -21,7 +23,63 @@ object DashKore {
         }
     }
 
+    fun copiaInstalada(ctx: Context): Boolean = try {
+        ctx.packageManager.getPackageInfo(COPIA, 0); true
+    } catch (e: PackageManager.NameNotFoundException) { false }
+
+    fun abrirCopia(ctx: Context): Boolean {
+        val i = ctx.packageManager.getLaunchIntentForPackage(COPIA) ?: return false
+        ctx.startActivity(i)
+        return true
+    }
+
+    private fun nomesDeClasses(ctx: Context): Set<String> {
+        val flags = PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or
+            PackageManager.GET_RECEIVERS or PackageManager.GET_PROVIDERS
+        val pi = ctx.packageManager.getPackageInfo(AMONG_US, flags)
+        val nomes = HashSet<String>()
+        pi.activities?.forEach { nomes += it.name }
+        pi.services?.forEach { nomes += it.name }
+        pi.receivers?.forEach { nomes += it.name }
+        pi.providers?.forEach { nomes += it.name }
+        pi.applicationInfo?.className?.let { nomes += it }
+        return nomes
+    }
+
+    /** Cria a cópia modificada e pede ao Android para instalar. Devolve a mensagem de erro, ou null se tudo certo. */
+    fun criarCopia(ctx: Context, progresso: (String) -> Unit): String? {
+        val jogo = detectar(ctx) ?: return "Among Us não encontrado."
+        try {
+            val nomes = nomesDeClasses(ctx)
+            val dir = File(ctx.filesDir, "copia")
+            dir.deleteRecursively(); dir.mkdirs()
+            val todos = listOf(jogo.apk) + jogo.splits
+            val prontos = ArrayList<File>()
+            todos.forEachIndexed { idx, caminho ->
+                progresso("Reescrevendo APK ${idx + 1}/${todos.size}")
+                val tmp = File(dir, "tmp$idx.apk")
+                Copia.reescrever(File(caminho), tmp, AMONG_US, COPIA, nomes)
+                progresso("Assinando APK ${idx + 1}/${todos.size}")
+                val fim = File(dir, if (idx == 0) "base.apk" else "split$idx.apk")
+                Copia.assinar(tmp, fim)
+                tmp.delete()
+                prontos += fim
+            }
+            progresso("Enviando para instalação")
+            Copia.instalar(ctx, prontos)
+            return null
+        } catch (e: Throwable) {
+            return e.javaClass.simpleName + ": " + e.message
+        }
+    }
+
     fun pastaDoJogo(ctx: Context) = File(ctx.filesDir, "jogo")
+
+    /** Últimos passos registrados pela GameActivity (ajuda a achar onde o jogo travou). */
+    fun ultimoLog(ctx: Context): String {
+        val f = File(ctx.filesDir, "dashkore.log")
+        return if (f.exists()) f.readText().takeLast(700) else ""
+    }
 
     /** Extrai libs arm64 e o global-metadata.dat de todos os APKs do jogo (base + splits). */
     private fun extrair(ctx: Context, jogo: Jogo, progresso: (String) -> Unit) {
