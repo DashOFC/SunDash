@@ -15,7 +15,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.io.File
 
 // Tela de carregamento (paisagem) mostrada ao clicar em Iniciar.
@@ -38,10 +40,10 @@ fun Carregando(nome: String, dlls: List<File>) {
     val ctx = LocalContext.current
     var etapa by remember { mutableStateOf(0) }
     var resultado by remember { mutableStateOf("") }
+    var detalhe by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
-        delay(1500); etapa = 1
-        delay(1500)
-        resultado = DashKore.launch(ctx, dlls).second
+        delay(1200); etapa = 1
+        resultado = withContext(Dispatchers.IO) { DashKore.launch(ctx, dlls) { detalhe = it } }.second
         etapa = 2
     }
     Box(Modifier.fillMaxSize().background(Navy), contentAlignment = Alignment.Center) {
@@ -53,7 +55,7 @@ fun Carregando(nome: String, dlls: List<File>) {
             Spacer(Modifier.height(18.dp))
             when (etapa) {
                 0 -> { CircularProgressIndicator(color = Orange); Spacer(Modifier.height(10.dp)); Text("Carregando mods… (${dlls.size})") }
-                1 -> { CircularProgressIndicator(color = Orange); Spacer(Modifier.height(10.dp)); Text("Iniciando Among Us…") }
+                1 -> { CircularProgressIndicator(color = Orange); Spacer(Modifier.height(10.dp)); Text("Iniciando Among Us…"); if (detalhe.isNotBlank()) Text(detalhe, color = Soft) }
                 else -> {
                     Text(resultado, color = Soft)
                     Spacer(Modifier.height(10.dp))
