@@ -6,7 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,6 +66,16 @@ fun Profiles(st: Storage) {
     val ctx = LocalContext.current
     var list by remember { mutableStateOf(st.profiles()) }
     var dialog by remember { mutableStateOf(false) }
+    var alvo by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val pid = alvo
+        if (uri != null && pid != null) {
+            val modId = st.importDll(ctx, uri)
+            if (modId == null) Toast.makeText(ctx, "Escolha um arquivo .dll", Toast.LENGTH_SHORT).show()
+            else { list = list.map { if (it.id == pid) it.copy(mods = it.mods + modId) else it }; st.saveProfiles(list) }
+        }
+    }
+    fun nomeDoMod(id: String) = CATALOG.find { it.id == id }?.name ?: (id.removePrefix("custom-") + ".dll")
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(44.dp)); Spacer(Modifier.width(10.dp)); Title("SUNDASH · PERFIS")
@@ -75,6 +87,14 @@ fun Profiles(st: Storage) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(Card).padding(14.dp)) {
                     Text(p.name, fontWeight = FontWeight.Bold)
                     Text("${p.mods.size} mod(s)", color = Soft)
+                    p.mods.forEach { m ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(nomeDoMod(m), color = Soft, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                list = list.map { if (it.id == p.id) it.copy(mods = it.mods - m) else it }; st.saveProfiles(list)
+                            }) { Text("Tirar") }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             if (!st.loggedIn()) { Toast.makeText(ctx, "Faça login em Configurações", Toast.LENGTH_SHORT).show(); return@Button }
@@ -82,6 +102,7 @@ fun Profiles(st: Storage) {
                             if (!DashKore.launch(ctx, p, dlls, st.loginUrl()!!))
                                 Toast.makeText(ctx, "DashKore ainda não conectado", Toast.LENGTH_SHORT).show()
                         }) { Text("Iniciar") }
+                        Button(onClick = { alvo = p.id; picker.launch(arrayOf("*/*")) }) { Text("+ DLL") }
                         TextButton(onClick = { list = list - p; st.saveProfiles(list) }) { Text("Excluir") }
                     }
                 }
