@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>CreditosDash</AssemblyName>
+    <RootNamespace>CreditosDash</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="logo.png" LogicalName="CreditosDash.logo.png" />
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" IncludeAssets="compile" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- DLLs geradas pelo BepInEx na 1ª execução do jogo: BepInEx/interop -->
+    <Reference Include="Assembly-CSharp"><HintPath>libs/Assembly-CSharp.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>libs/UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>libs/UnityEngine.ImageConversionModule.dll</HintPath></Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>libs/Unity.TextMeshPro.dll</HintPath></Reference>
+    <Reference Include="Il2Cppmscorlib"><HintPath>libs/Il2Cppmscorlib.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>
