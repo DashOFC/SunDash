@@ -25,6 +25,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import java.util.UUID
+import kotlinx.coroutines.delay
 
 val Navy = Color(0xFF12122A); val Card = Color(0xFF1E2145); val Orange = Color(0xFFFF9A2E); val Soft = Color(0xFF8A90C0)
 
@@ -59,6 +60,14 @@ fun App() {
     }
 }
 
+@Composable
+fun TempoRestante(st: Storage) {
+    var seg by remember { mutableStateOf(st.secondsLeft()) }
+    LaunchedEffect(Unit) { while (true) { seg = st.secondsLeft(); delay(1000) } }
+    val txt = if (seg > 0) "Login ativo · expira em %02d:%02d".format(seg / 60, seg % 60) else "Sem login ativo"
+    Text(txt, color = if (seg > 0) Orange else Soft, fontWeight = FontWeight.Medium)
+}
+
 @Composable fun Title(t: String) = Text(t, color = Orange, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
 
 @Composable
@@ -80,6 +89,8 @@ fun Profiles(st: Storage) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(44.dp)); Spacer(Modifier.width(10.dp)); Title("SUNDASH · PERFIS")
         }
+        Spacer(Modifier.height(4.dp))
+        TempoRestante(st)
         Spacer(Modifier.height(8.dp))
         Button(onClick = { dialog = true }) { Text("Novo perfil") }
         LazyColumn(Modifier.padding(top = 12.dp)) {
@@ -166,7 +177,7 @@ fun Settings(st: Storage) {
     key(tick) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Title("CONFIGURAÇÕES")
-            Text(if (st.loggedIn()) "Conta logada · ${st.minutesLeft()} min restantes" else "Sem login ativo", color = Soft)
+            TempoRestante(st)
             Button(onClick = {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://accounts.innersloth.com")))
             }) { Text("Abrir conta (Innersloth)") }
@@ -174,7 +185,8 @@ fun Settings(st: Storage) {
             Button(onClick = {
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val t = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-                if (t.startsWith("http")) { st.saveSession(t); tick++ }
+                if (st.loggedIn()) Toast.makeText(ctx, "Sessão ainda ativa: não dá para estender o tempo", Toast.LENGTH_SHORT).show()
+                else if (t.startsWith("http")) { st.saveSession(t); tick++ }
                 else Toast.makeText(ctx, "Nenhuma URL copiada", Toast.LENGTH_SHORT).show()
             }) { Text("Colar URL") }
         }
