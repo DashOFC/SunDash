@@ -1,6 +1,9 @@
 package com.dash.sundash
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Build
 import android.content.pm.PackageManager
 import java.io.File
 import java.util.zip.ZipFile
@@ -78,8 +81,41 @@ object DashKore {
     /** Últimos passos registrados pela GameActivity (ajuda a achar onde o jogo travou). */
     fun ultimoLog(ctx: Context): String {
         val f = File(ctx.filesDir, "dashkore.log")
-        return if (f.exists()) f.readText().takeLast(700) else ""
+        return if (f.exists()) f.readText().takeLast(1500) else ""
     }
+
+    private fun motivo(r: Int) = when (r) {
+        ApplicationExitInfo.REASON_CRASH -> "falha Java"
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> "falha nativa (SIGSEGV/abort)"
+        ApplicationExitInfo.REASON_LOW_MEMORY -> "pouca memória"
+        ApplicationExitInfo.REASON_ANR -> "travou (ANR)"
+        ApplicationExitInfo.REASON_SIGNALED -> "encerrado por sinal"
+        ApplicationExitInfo.REASON_EXIT_SELF -> "saiu sozinho"
+        else -> "código $r"
+    }
+
+    private fun saidaDoJogo(ctx: Context): String {
+        if (Build.VERSION.SDK_INT < 30) return ""
+        try {
+            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val e = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 8)
+                .firstOrNull { it.processName.endsWith(":game") } ?: return ""
+            return "Saída do processo do jogo: " + motivo(e.reason) + " · status " + e.status + " · " + (e.description ?: "")
+        } catch (ex: Exception) { return "" }
+    }
+
+    private fun logcat(): String {
+        try {
+            val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "600", "-v", "brief"))
+            val chaves = listOf("Unity", "libc", "AndroidRuntime", "DEBUG", "il2cpp", "libunity", "FATAL", "Fatal signal", "dashkore")
+            return p.inputStream.bufferedReader().readLines()
+                .filter { l -> chaves.any { l.contains(it) } }.takeLast(25).joinToString("\n")
+        } catch (ex: Exception) { return "" }
+    }
+
+    /** Resumo para achar por que o jogo fechou: passos + motivo da saída + trecho do logcat. */
+    fun diagnostico(ctx: Context): String =
+        (ultimoLog(ctx) + "\n" + saidaDoJogo(ctx) + "\n" + logcat()).trim().takeLast(4000)
 
     /** Extrai libs arm64 e o global-metadata.dat de todos os APKs do jogo (base + splits). */
     private fun extrair(ctx: Context, jogo: Jogo, progresso: (String) -> Unit) {
