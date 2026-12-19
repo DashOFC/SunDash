@@ -47,6 +47,7 @@ fun Carregando(nome: String, dlls: List<File>) {
     var detalhe by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var ocupado by remember { mutableStateOf(false) }
+    var log by remember { mutableStateOf("") }
     var copia by remember { mutableStateOf(DashKore.copiaInstalada(ctx)) }
 
     LaunchedEffect(Unit) {
@@ -84,6 +85,16 @@ fun Carregando(nome: String, dlls: List<File>) {
                     if (status.isNotBlank()) {
                         Text(status, color = Orange)
                         Spacer(Modifier.height(6.dp))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = {
+                            ctx.startActivity(android.content.Intent(ctx, GameActivity::class.java))
+                        }) { Text("Abrir Among Us no Sundash") }
+                        TextButton(onClick = { log = DashKore.ultimoLog(ctx) }) { Text("Ver log do jogo") }
+                    }
+                    if (log.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(log, color = Soft, style = MaterialTheme.typography.bodySmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (copia) Button(onClick = { DashKore.abrirCopia(ctx) }) { Text("Abrir Among Us do Sundash") }
