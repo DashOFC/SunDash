@@ -1,22 +1,26 @@
 package com.dash.sundash
 
 import android.content.Context
+import android.content.pm.PackageManager
 import java.io.File
 
-/**
- * Ponte com o DashKore (motor que carrega os mods).
- * Procura a classe com.dash.dashkore.DashKore dentro de app/libs e chama:
- *   static boolean start(Context ctx, String[] dllPaths, String loginUrl)
- * Se o seu DashKore usa outro nome/assinatura, ajuste só as 3 constantes abaixo.
- */
+/** DashKore: motor do Sundash (etapa 1: detectar o Among Us instalado). */
 object DashKore {
-    private const val CLASSE = "com.dash.dashkore.DashKore"
-    private const val METODO = "start"
+    const val AMONG_US = "com.innersloth.spacemafia"
 
-    fun launch(ctx: Context, profile: Profile, dlls: List<File>, loginUrl: String): Boolean = try {
-        val c = Class.forName(CLASSE)
-        val m = c.getMethod(METODO, Context::class.java, Array<String>::class.java, String::class.java)
-        val alvo = if (java.lang.reflect.Modifier.isStatic(m.modifiers)) null else c.getDeclaredConstructor().newInstance()
-        (m.invoke(alvo, ctx, dlls.map { it.absolutePath }.toTypedArray(), loginUrl) as? Boolean) ?: true
-    } catch (e: Throwable) { false }
+    data class Jogo(val versao: String, val apk: String, val splits: List<String>)
+
+    fun detectar(ctx: Context): Jogo? = try {
+        val info = ctx.packageManager.getPackageInfo(AMONG_US, 0)
+        val app = info.applicationInfo ?: return null
+        Jogo(info.versionName ?: "?", app.sourceDir, app.splitSourceDirs?.toList() ?: emptyList())
+    } catch (e: PackageManager.NameNotFoundException) { null }
+
+    /** Devolve (sucesso, mensagem). Etapa 1: só detecta o jogo; a injeção do BepInEx vem na próxima. */
+    fun launch(ctx: Context, dlls: List<File>): Pair<Boolean, String> {
+        val jogo = detectar(ctx)
+            ?: return false to "Among Us não encontrado. Instale o jogo e tente de novo."
+        return false to "Among Us ${jogo.versao} detectado (${jogo.splits.size + 1} arquivo(s) APK) e ${dlls.size} DLL(s) no perfil. " +
+            "O carregamento dos mods ainda está em desenvolvimento."
+    }
 }
