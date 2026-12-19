@@ -56,9 +56,11 @@ class Storage(ctx: Context) {
     // Sessão da conta Innersloth: vale 1 hora.
     fun saveSession(url: String) = sp.edit().putString("login_url", url).putLong("login_time", System.currentTimeMillis()).apply()
     fun loginUrl(): String? = sp.getString("login_url", null)
-    fun minutesLeft(): Long {
+    // Tempo restante da sessão em segundos. Fixo em 1 hora; não dá para estender.
+    fun secondsLeft(): Long {
         val left = sp.getLong("login_time", 0) + 3_600_000 - System.currentTimeMillis()
-        return if (loginUrl() == null || left <= 0) 0 else left / 60_000 + 1
+        if (loginUrl() == null || left <= 0 || left > 3_600_000) return 0
+        return (left + 999) / 1000
     }
-    fun loggedIn() = minutesLeft() > 0
+    fun loggedIn() = secondsLeft() > 0
 }
