@@ -3,8 +3,9 @@ package com.dash.sundash
 import android.content.Context
 import android.content.pm.PackageManager
 import java.io.File
+import java.util.zip.ZipFile
 
-/** DashKore: motor do Sundash (etapa 1: detectar o Among Us instalado). */
+/** DashKore: motor do Sundash. Etapa 2: detectar o Among Us e extrair as bibliotecas do jogo. */
 object DashKore {
     const val AMONG_US = "com.innersloth.spacemafia"
 
@@ -20,11 +21,60 @@ object DashKore {
         }
     }
 
-    /** Devolve (sucesso, mensagem). Etapa 1: só detecta o jogo; a injeção do BepInEx vem na próxima. */
-    fun launch(ctx: Context, dlls: List<File>): Pair<Boolean, String> {
+    fun pastaDoJogo(ctx: Context) = File(ctx.filesDir, "jogo")
+
+    /** Extrai libs arm64 e o global-metadata.dat de todos os APKs do jogo (base + splits). */
+    private fun extrair(ctx: Context, jogo: Jogo, progresso: (String) -> Unit) {
+        val raiz = pastaDoJogo(ctx)
+        val marca = File(raiz, "versao.txt")
+        val il2cpp = File(raiz, "lib/libil2cpp.so")
+        val meta = File(raiz, "metadata/global-metadata.dat")
+        if (marca.exists() && marca.readText() == jogo.versao && il2cpp.exists() && meta.exists()) {
+            progresso("Arquivos do jogo já preparados")
+            return
+        }
+        raiz.deleteRecursively(); raiz.mkdirs()
+        for (apk in listOf(jogo.apk) + jogo.splits) {
+            ZipFile(apk).use { z ->
+                val en = z.entries()
+                while (en.hasMoreElements()) {
+                    val e = en.nextElement()
+                    val n = e.name
+                    val destino = when {
+                        n.startsWith("lib/arm64-v8a/") && n.endsWith(".so") -> File(raiz, "lib/" + n.substringAfterLast('/'))
+                        n.endsWith("global-metadata.dat") -> File(raiz, "metadata/global-metadata.dat")
+                        else -> null
+                    }
+                    if (destino == null) continue
+                    progresso("Copiando " + destino.name)
+                    destino.parentFile?.mkdirs()
+                    z.getInputStream(e).use { i -> destino.outputStream().use { i.copyTo(it) } }
+                }
+            }
+        }
+        marca.writeText(jogo.versao)
+    }
+
+    private fun mb(f: File) = if (f.exists()) "${f.length() / 1_048_576} MB" else "não achei"
+
+    /** Devolve (sucesso, mensagem). */
+    fun launch(ctx: Context, dlls: List<File>, progresso: (String) -> Unit): Pair<Boolean, String> {
         val jogo = detectar(ctx)
             ?: return false to "Among Us não encontrado. Instale o jogo e tente de novo."
-        return false to "Among Us ${jogo.versao} detectado (${jogo.splits.size + 1} arquivo(s) APK) e ${dlls.size} DLL(s) no perfil. " +
-            "O carregamento dos mods ainda está em desenvolvimento."
+        try {
+            progresso("Lendo arquivos do Among Us ${jogo.versao}")
+            extrair(ctx, jogo, progresso)
+        } catch (e: Exception) {
+            return false to "Erro ao preparar o jogo: ${e.javaClass.simpleName} ${e.message}"
+        }
+        val raiz = pastaDoJogo(ctx)
+        val il2cpp = File(raiz, "lib/libil2cpp.so")
+        val unity = File(raiz, "lib/libunity.so")
+        val meta = File(raiz, "metadata/global-metadata.dat")
+        val relatorio = "Among Us ${jogo.versao}. libil2cpp.so: ${mb(il2cpp)} · libunity.so: ${mb(unity)} · " +
+            "global-metadata.dat: ${mb(meta)} · DLLs no perfil: ${dlls.size}."
+        if (!il2cpp.exists() || !meta.exists())
+            return false to "$relatorio Faltam arquivos do jogo (precisa ser a versão IL2CPP de 64 bits)."
+        return false to "$relatorio Jogo preparado. Falta o carregador de mods (BepInEx + .NET), próxima etapa."
     }
 }
