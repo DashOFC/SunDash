@@ -1,0 +1,27 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Organizar arquivos nas pastas do app
+        run: |
+          mkdir -p app/src/main/java/com/dash/sundash app/src/main/res/values app/src/main/res/drawable-nodpi app/libs
+          [ -f AndroidManifest.xml ] && cp AndroidManifest.xml app/src/main/AndroidManifest.xml || true
+          for f in Data.kt DashKore.kt MainActivity.kt; do [ -f "$f" ] && cp "$f" app/src/main/java/com/dash/sundash/ || true; done
+          [ -f themes.xml ] && cp themes.xml app/src/main/res/values/themes.xml || true
+          [ -f logo.png ] && cp logo.png app/src/main/res/drawable-nodpi/logo.png || true
+          [ -f app.build.gradle.kts ] && cp app.build.gradle.kts app/build.gradle.kts || true
+          find app -type f
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sundash-apk
+          path: app/build/outputs/apk/debug/*.apk

@@ -164,7 +164,7 @@ fun Settings(st: Storage) {
 
 @Composable
 fun Licenses() {
-    val items = listOf(
+    val lista = listOf(
         ".NET 10.0.12 (Microsoft) · MIT", "BepInEx (BepInExFusion, All-Of-Us-Mods) · LGPL-2.1",
         "Il2CppInterop · LGPL-3.0", "MonoMod e HarmonyX · MIT", "Dobby (jmpews) · Apache-2.0",
         "Cpp2IL · LibCpp2IL · AsmResolver · Iced · Disarm · Capstone · MIT", "Unity 2022.3.62f3 (Unity Technologies) · termos Unity")
@@ -173,7 +173,7 @@ fun Licenses() {
         Text("Among Us é marca da Innersloth LLC. Unity é marca da Unity Technologies. O Sundash não é afiliado a nenhuma das duas.",
             color = Soft, modifier = Modifier.padding(vertical = 10.dp))
         Text("PEÇAS DE TERCEIROS", color = Orange, fontWeight = FontWeight.Black)
-        LazyColumn { items(items) { Text(it, Modifier.padding(vertical = 6.dp)) } }
+        LazyColumn { items(lista) { Text(it, Modifier.padding(vertical = 6.dp)) } }
         Spacer(Modifier.height(8.dp))
         Text("Sundash · motor DashKore · Feito por Dash", color = Soft)
     }
