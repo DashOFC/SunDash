@@ -45,6 +45,17 @@ jobs:
               implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
           }
           EOF
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          cat > app/src/main/res/values/colors.xml <<'EOF'
+          <resources><color name="ic_bg">#FF0E1330</color></resources>
+          EOF
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_bg"/>
+              <foreground><inset android:drawable="@drawable/logo" android:inset="22%"/></foreground>
+          </adaptive-icon>
+          EOF
+          cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           [ -f AndroidManifest.xml ] && cp AndroidManifest.xml app/src/main/AndroidManifest.xml || true
           for f in *.kt; do [ -f "$f" ] && cp "$f" app/src/main/java/com/dash/sundash/ || true; done
           [ -f themes.xml ] && cp themes.xml app/src/main/res/values/themes.xml || true
