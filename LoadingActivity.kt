@@ -35,7 +35,10 @@ class LoadingActivity : ComponentActivity() {
         super.onCreate(s)
         val st = Storage(this)
         val perfil = st.profiles().find { it.id == intent.getStringExtra("perfil") }
-        val dlls = perfil?.mods?.map { st.dll(it) }?.filter { it.exists() } ?: emptyList()
+        val pid = perfil?.id ?: ""
+        // DLLs do perfil + mods da loja ativos (cada perfil só carrega as suas).
+        val dlls = ((perfil?.mods ?: emptySet()).map { st.dllPara(pid, it) } +
+            st.ativos().filter { st.installed(it) }.map { st.dll(it) }).filter { it.exists() }.distinct()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Orange, background = Navy, surface = Card)) {
                 Carregando(perfil?.name ?: "", dlls)
