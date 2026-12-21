@@ -7,6 +7,6 @@ SUNDASH - loja de mods
    Imagens: mod_darkmode.png (Dark Mode), mod_emojimod.jpg (Emoji Mod)
 3. CreditosDash.dll (créditos do Dash) NÃO aparece na loja: sempre entra no jogo.
    Coloque o CreditosDash.dll compilado na raiz também. Sem ele, o jogo abre sem os créditos.
-4. Para adicionar um mod novo: DLL na raiz + uma linha em CATALOGO_COMPLETO (Data.kt) com nome, versão, texto e nome do arquivo
+4. Imagem de um mod: arquivo mod_<id>.png ou .jpg na raiz (ex.: mod_darkmode.png). Para mod novo: DLL na raiz + uma linha em CATALOGO_COMPLETO (Data.kt).
    (e imagem = "mod_nome" se tiver imagem).
 5. O arquivo build.yml vai em .github/workflows/build.yml (pasta oculta).
