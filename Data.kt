@@ -7,19 +7,60 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
-import java.net.URL
 
 data class Profile(val id: String, val name: String, val mods: Set<String>)
-data class StoreMod(val id: String, val name: String, val versao: String, val desc: String, val url: String) {
-    // Sem fonte válida configurada, a loja diz que o mod não está disponível (nada é inventado).
-    val disponivel: Boolean get() = url.startsWith("https://") && !url.contains("SEU_USUARIO")
-}
-
-// Catálogo da loja. Troque a URL pela DLL publicada nos seus releases do GitHub.
-val CATALOG = listOf(
-    StoreMod("creditos-dash", "Créditos do Dash", "1.0.0", "Logo ao lado do botão Usar e mensagem final de 5s.",
-        "https://github.com/SEU_USUARIO/SEU_REPO/releases/latest/download/CreditosDash.dll")
+data class StoreMod(
+    val id: String,
+    val name: String,
+    val versao: String,
+    val autor: String,            // vazio = não mostrar
+    val credito: String,          // ex.: "Ideia: Nix" (vazio = não mostrar)
+    val resumo: String,           // linha curta da lista da loja
+    val explicacao: List<String>, // texto da página do mod (parágrafos)
+    val arquivo: String,          // nome da DLL dentro do app (assets/mods)
+    val obrigatorio: Boolean = false,
+    val imagem: String = ""       // nome do drawable mostrado na página do mod (vazio = sem imagem)
 )
+
+// Todos os mods que vêm dentro do app. Os obrigatórios (créditos) sempre entram no jogo e NÃO aparecem na loja.
+val CATALOGO_COMPLETO = listOf(
+    StoreMod("creditos-dash", "Créditos do Dash", "1.0.0", "Dash", "", "", emptyList(), "CreditosDash.dll", obrigatorio = true),
+    StoreMod(
+        "darkmode", "Dark Mode", "1.1.5", "Techiee", "", "Deixa o chat com o tema escuro.",
+        listOf(
+            "Esse mod deixa o chat com o tema escuro, melhor que o branco do Among Us.",
+            "O mod só deixa uma marca na parte de baixo da tela, mas não incomoda."
+        ),
+        "DarkMode-v1_1_5.dll", imagem = "mod_darkmode"
+    ),
+    StoreMod(
+        "dashhosttools", "DashHostTools", "1.1.0", "Dash", "", "Ferramentas para o host da sala.",
+        listOf(
+            "Como usar?",
+            "Para banir: digite /ban no chat e coloque o nick do jogador. Se digitar só /ban, aparece como usar.",
+            "Para pular a votação: no PC, clique F6 ou digite /f6. No mobile, digite /f6 no chat.",
+            "Obs.: o mod só funciona quando você é o host da sala. Se entrar numa sala pública, o mod cancela.",
+            "Se digitar /ban sem ser host, aparece a mensagem dizendo que é só para o host."
+        ),
+        "DashHostTools.dll"
+    ),
+    StoreMod(
+        "dashghostmod", "DashGhostMod", "1.0.0", "Dash", "Ideia: Nix", "Zoom e /role para quem está morto.",
+        listOf(
+            "Esse mod só funciona quando você está morto.",
+            "Ao morrer, você tem acesso ao zoom: é só usar o formato de pinça na tela.",
+            "Ao usar o comando /role, você vê as funções.",
+            "Obs.: esse mod só funciona na sala do Dash, justamente para não ser identificado como hack caso você esteja numa sala pública.",
+            "Quer que funcione na sua sala? Mande no canal #among-us para o Dash adicionar."
+        ),
+        "DashGhostMod.dll"
+    ),
+    StoreMod("bielmenu", "BielMenu", "1.0.11", "", "", "Menu de mods para celular.", listOf("Descrição em breve."), "BielMenu_Mobile.dll"),
+    StoreMod("emojimod", "Emoji Mod", "1.0.0", "Dash", "", "Roda de emojis para celular.", listOf("Descrição em breve."), "EmojiModMobile.dll", imagem = "mod_emojimod")
+)
+
+// A loja só mostra os que não são obrigatórios.
+val CATALOG = CATALOGO_COMPLETO.filter { !it.obrigatorio }
 
 /** Confere se o arquivo parece uma DLL do Windows/.NET (cabeçalho MZ + PE). */
 fun validarDll(f: File): Boolean {
@@ -89,16 +130,29 @@ class Storage(ctx: Context) {
         return if (propria.exists()) propria else dll(id)   // perfis antigos
     }
 
-    // ---- Loja ----
+    // ---- Loja (os mods vêm dentro do app, em assets/mods) ----
     fun installed(id: String) = dll(id).exists()
-    fun remove(id: String) { dll(id).delete(); setAtivo(id, false) }
-    fun install(m: StoreMod): Boolean {
-        if (!m.disponivel || !m.url.substringBefore("?").endsWith(".dll", true)) return false
-        return try {
-            URL(m.url).openStream().use { i -> dll(m.id).outputStream().use { i.copyTo(it) } }
-            if (!validarDll(dll(m.id))) { dll(m.id).delete(); false } else true
-        } catch (e: Exception) { dll(m.id).delete(); false }
+    fun assetExiste(ctx: Context, arquivo: String): Boolean =
+        try { ctx.assets.open("mods/$arquivo").close(); true } catch (e: Exception) { false }
+
+    /** Copia a DLL embutida no app para a pasta de mods, validando antes. */
+    fun instalarDoAsset(ctx: Context, m: StoreMod): Boolean {
+        val tmp = File(modsDir, m.id + ".tmp")
+        try {
+            ctx.assets.open("mods/" + m.arquivo).use { i -> tmp.outputStream().use { i.copyTo(it) } }
+            if (!validarDll(tmp)) { tmp.delete(); return false }
+            val alvo = dll(m.id)
+            if (alvo.exists()) alvo.delete()
+            return tmp.renameTo(alvo)
+        } catch (e: Exception) { tmp.delete(); return false }
     }
+
+    /** DLLs que entram no jogo além das do perfil: os obrigatórios (créditos) e os mods da loja ativos. */
+    fun prepararMods(ctx: Context): List<File> {
+        val ids = CATALOGO_COMPLETO.filter { it.obrigatorio || it.id in ativos() }
+        return ids.filter { assetExiste(ctx, it.arquivo) && instalarDoAsset(ctx, it) }.map { dll(it.id) }
+    }
+
     fun ativos(): Set<String> {
         val a = JSONArray(sp.getString("ativos", "[]"))
         return (0 until a.length()).map { a.getString(it) }.toSet()

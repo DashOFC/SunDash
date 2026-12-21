@@ -85,6 +85,7 @@ class GameActivity : Activity() {
         passo("2 procurando o Among Us")
         val j = DashKore.detectar(this) ?: throw IllegalStateException("Among Us não instalado")
         jogo = j
+        try { passo("   Application do jogo: " + packageManager.getApplicationInfo(DashKore.AMONG_US, 0).className) } catch (e: Exception) { }
         passo("   metadados do jogo: " + (metaJogo?.keySet()?.joinToString().orEmpty()))
         passo("3 montando os assets do jogo")
         gameAssets = criarAssets(j)
@@ -114,10 +115,25 @@ class GameActivity : Activity() {
             c2.newInstance(this, ev)
         }
         player = p
+        corrigirAtividadeAtual(cls)
         passo("8 mostrando o jogo")
         setContentView(p as View)
         p.requestFocus()
         passo("9 jogo iniciado")
+    }
+
+    // O C# do jogo lê UnityPlayer.currentActivity pelo JNI; se estiver null, o Unity aborta com "java_object == null".
+    private fun corrigirAtividadeAtual(cls: Class<*>) {
+        try {
+            for (f in cls.declaredFields) {
+                if (!java.lang.reflect.Modifier.isStatic(f.modifiers) || f.type.isPrimitive) continue
+                if (!Context::class.java.isAssignableFrom(f.type)) continue
+                f.isAccessible = true
+                val v = f.get(null)
+                passo("   estático " + f.name + ": " + f.type.simpleName + " = " + (if (v == null) "null" else "ok"))
+                if (v == null && f.type == Activity::class.java) { f.set(null, this); passo("   -> " + f.name + " preenchido") }
+            }
+        } catch (e: Throwable) { passo("   corrigirAtividadeAtual: $e") }
     }
 
     private fun criarAssets(j: DashKore.Jogo): AssetManager {

@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,13 +61,14 @@ fun App() {
     val ctx = LocalContext.current
     val st = remember { Storage(ctx) }
     var tab by remember { mutableStateOf(0) }
-    var aberto by remember { mutableStateOf<String?>(null) }
+    var aberto by remember { mutableStateOf<String?>(null) }     // perfil aberto
+    var modAberto by remember { mutableStateOf<String?>(null) }  // mod da loja aberto
     val tabs = listOf("Perfis", "Loja", "Configurações")
-    BackHandler(aberto != null) { aberto = null }
+    BackHandler(aberto != null || modAberto != null) { if (modAberto != null) modAberto = null else aberto = null }
     Scaffold(
         containerColor = Navy,
         bottomBar = {
-            if (aberto == null) {
+            if (aberto == null && modAberto == null) {
                 NavigationBar(containerColor = Card) {
                     tabs.forEachIndexed { i, t ->
                         NavigationBarItem(
@@ -81,12 +83,14 @@ fun App() {
         }
     ) { pad ->
         Box(Modifier.padding(pad).padding(16.dp).fillMaxSize()) {
-            val id = aberto
-            if (id != null) PerfilTela(st, id) { aberto = null }
+            val pid = aberto
+            val mid = modAberto
+            if (pid != null) PerfilTela(st, pid) { aberto = null }
+            else if (mid != null) ModTela(st, mid) { modAberto = null }
             else Crossfade(targetState = tab, label = "abas") { t ->
                 when (t) {
                     0 -> Perfis(st) { aberto = it }
-                    1 -> Loja(st)
+                    1 -> Loja(st) { modAberto = it }
                     else -> Configuracoes(st)
                 }
             }
@@ -256,51 +260,100 @@ fun PerfilTela(st: Storage, id: String, onVoltar: () -> Unit) {
 // ---------- Loja ----------
 
 @Composable
-fun Loja(st: Storage) {
+fun Loja(st: Storage, onAbrir: (String) -> Unit) {
     val ctx = LocalContext.current
-    val escopo = rememberCoroutineScope()
-    var tick by remember { mutableStateOf(0) }
-    var baixando by remember { mutableStateOf<String?>(null) }
     Column {
         Cabecalho("LOJA")
-        Text("Somente arquivos DLL. Mods ativos entram em todos os perfis ao jogar.", color = Soft, modifier = Modifier.padding(vertical = 8.dp))
+        Text("Toque num mod para ver o que ele faz e ativar.", color = Soft, modifier = Modifier.padding(vertical = 8.dp))
         LazyColumn {
             items(CATALOG) { m ->
-                key(tick) {
-                    val instalado = st.installed(m.id)
-                    Cartao {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(m.name, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("v${m.versao}", color = Cyan)
-                        }
-                        Text(m.desc, color = Soft)
-                        Spacer(Modifier.height(4.dp))
+                val existe = remember(m.id) { st.assetExiste(ctx, m.arquivo) }
+                val ativo = m.id in st.ativos()
+                Cartao(Modifier.clickable { onAbrir(m.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(m.name, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("v${m.versao}", color = Cyan)
+                    }
+                    if (m.resumo.isNotBlank()) Text(m.resumo, color = Soft)
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            when { instalado -> "Instalado"; !m.disponivel -> "Indisponível: sem fonte de download válida"; else -> "Não instalado" },
-                            color = if (instalado) Cyan else Orange
+                            when { !existe -> "Indisponível"; ativo -> "Ativo"; else -> "Desativado" },
+                            color = if (!existe) Orange else if (ativo) Cyan else Soft,
+                            modifier = Modifier.weight(1f)
                         )
-                        if (instalado) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Ativo", modifier = Modifier.weight(1f))
-                                Switch(checked = m.id in st.ativos(), onCheckedChange = { st.setAtivo(m.id, it); tick++ },
-                                    colors = SwitchDefaults.colors(checkedTrackColor = Cyan))
-                                TextButton(onClick = { st.remove(m.id); tick++ }) { Text("Remover", color = Orange) }
-                            }
-                        } else {
-                            Button(
-                                enabled = m.disponivel && baixando == null, shape = RoundedCornerShape(14.dp),
-                                onClick = {
-                                    baixando = m.id
-                                    escopo.launch {
-                                        val ok = withContext(Dispatchers.IO) { st.install(m) }
-                                        if (!ok) Toast.makeText(ctx, "Não foi possível baixar uma DLL válida", Toast.LENGTH_LONG).show()
-                                        baixando = null; tick++
-                                    }
-                                }
-                            ) { Text(if (baixando == m.id) "Baixando…" else "Instalar") }
-                        }
+                        Text("›", color = Soft)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Página de um mod dentro do launcher: explicação e botão de ativar. */
+@Composable
+fun ModTela(st: Storage, id: String, onVoltar: () -> Unit) {
+    val ctx = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    val m = CATALOG.find { it.id == id }
+    if (m == null) { onVoltar(); return }
+    val existe = remember(id) { st.assetExiste(ctx, m.arquivo) }
+    var ativo by remember { mutableStateOf(id in st.ativos()) }
+    var ocupado by remember { mutableStateOf(false) }
+
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        TextButton(onClick = onVoltar) { Text("‹ Voltar", color = Cyan) }
+        Title(m.name)
+        Text(
+            "v${m.versao}" + (if (m.autor.isNotBlank()) " · por ${m.autor}" else ""),
+            color = Soft
+        )
+        if (m.credito.isNotBlank()) Text(m.credito, color = Orange, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(10.dp))
+        val imgId = remember(m.imagem) {
+            if (m.imagem.isBlank()) 0 else ctx.resources.getIdentifier(m.imagem, "drawable", ctx.packageName)
+        }
+        if (imgId != 0) {
+            Image(
+                painterResource(imgId), contentDescription = m.name, contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+
+        Cartao {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Ativar este mod", fontWeight = FontWeight.Bold)
+                    Text(
+                        when { !existe -> "Indisponível: o arquivo deste mod não está no app"; ativo -> "Ativo: entra em todos os perfis ao jogar"; else -> "Desativado" },
+                        color = if (!existe) Orange else Soft, style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Switch(
+                    checked = ativo, enabled = existe && !ocupado,
+                    colors = SwitchDefaults.colors(checkedTrackColor = Cyan),
+                    onCheckedChange = { quer ->
+                        if (!quer) { st.setAtivo(m.id, false); ativo = false }
+                        else {
+                            ocupado = true
+                            escopo.launch {
+                                val ok = withContext(Dispatchers.IO) { st.instalarDoAsset(ctx, m) }
+                                if (ok) { st.setAtivo(m.id, true); ativo = true }
+                                else Toast.makeText(ctx, "Não foi possível ativar: arquivo do mod inválido", Toast.LENGTH_LONG).show()
+                                ocupado = false
+                            }
+                        }
+                    }
+                )
+            }
+        }
+
+        Cartao {
+            Text("O que esse mod faz", color = Cyan, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            m.explicacao.forEach { linha ->
+                Text(linha, modifier = Modifier.padding(bottom = 8.dp))
             }
         }
     }

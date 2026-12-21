@@ -104,6 +104,19 @@ object DashKore {
         } catch (ex: Exception) { return "" }
     }
 
+    /** Backtrace compacto do último crash (sem libart/libc), para ver se há frames do il2cpp/EOS. */
+    private fun backtrace(todas: List<String>): String {
+        val ini = todas.indexOfLast { it.contains("Fatal signal") }
+        if (ini < 0) return ""
+        val re = Regex("#(\\d+) pc [0-9a-f]+\\s+(\\S+)(?:\\s+\\((.*)\\))?")
+        return todas.drop(ini).mapNotNull { l ->
+            val m = re.find(l) ?: return@mapNotNull null
+            val lib = m.groupValues[2].substringAfterLast('/')
+            if (lib.startsWith("libart") || lib.startsWith("libc.so")) null
+            else "#" + m.groupValues[1] + " " + lib + " " + m.groupValues[3].substringBefore(" (BuildId").take(70)
+        }.take(30).joinToString("\n")
+    }
+
     private fun logcat(): String {
         try {
             val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "1500", "-v", "brief"))
@@ -115,7 +128,7 @@ object DashKore {
             }.takeLast(8)
             val chaves = listOf("Unity", "AndroidRuntime", "il2cpp", "libunity", "FATAL", "dashkore")
             val resto = todas.filter { l -> chaves.any { l.contains(it) } }.takeLast(8)
-            return (aborto + resto).joinToString("\n")
+            return (aborto.takeLast(3) + "\n" + backtrace(todas) + "\n" + resto.takeLast(4).joinToString("\n")).trim()
         } catch (ex: Exception) { return "" }
     }
 

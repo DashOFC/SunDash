@@ -1,0 +1,12 @@
+SUNDASH - loja de mods
+
+1. Coloque na RAIZ do repositório (junto com os .kt) todas as DLLs dos mods e as imagens mod_*.png / mod_*.jpg.
+   O build copia as DLLs para dentro do app (assets/mods) e as imagens para os recursos.
+2. Nomes esperados pela loja:
+   DarkMode-v1_1_5.dll, DashHostTools.dll, DashGhostMod.dll, BielMenu_Mobile.dll, EmojiModMobile.dll
+   Imagens: mod_darkmode.png (Dark Mode), mod_emojimod.jpg (Emoji Mod)
+3. CreditosDash.dll (créditos do Dash) NÃO aparece na loja: sempre entra no jogo.
+   Coloque o CreditosDash.dll compilado na raiz também. Sem ele, o jogo abre sem os créditos.
+4. Para adicionar um mod novo: DLL na raiz + uma linha em CATALOGO_COMPLETO (Data.kt) com nome, versão, texto e nome do arquivo
+   (e imagem = "mod_nome" se tiver imagem).
+5. O arquivo build.yml vai em .github/workflows/build.yml (pasta oculta).
