@@ -59,6 +59,7 @@ jobs:
           [ -f AndroidManifest.xml ] && cp AndroidManifest.xml app/src/main/AndroidManifest.xml || true
           for f in *.kt; do [ -f "$f" ] && cp "$f" app/src/main/java/com/dash/sundash/ || true; done
           for f in mod_*.png mod_*.jpg; do [ -f "$f" ] && cp "$f" app/src/main/res/drawable-nodpi/ || true; done
+          for f in mod_*.png mod_*.jpg; do [ -f "$f" ] && cp "$f" app/src/main/res/drawable-nodpi/ || true; done
           mkdir -p app/src/main/assets/mods
           for f in *.dll; do [ -f "$f" ] && cp "$f" app/src/main/assets/mods/ || true; done
           [ -f themes.xml ] && cp themes.xml app/src/main/res/values/themes.xml || true
