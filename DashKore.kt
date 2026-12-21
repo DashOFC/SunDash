@@ -128,7 +128,7 @@ object DashKore {
             }.takeLast(8)
             val chaves = listOf("Unity", "AndroidRuntime", "il2cpp", "libunity", "FATAL", "dashkore")
             val resto = todas.filter { l -> chaves.any { l.contains(it) } }.takeLast(8)
-            return (aborto.takeLast(3) + "\n" + backtrace(todas) + "\n" + resto.takeLast(4).joinToString("\n")).trim()
+            return (aborto.takeLast(3).joinToString("\n") + "\n" + backtrace(todas) + "\n" + resto.takeLast(4).joinToString("\n")).trim()
         } catch (ex: Exception) { return "" }
     }
 
