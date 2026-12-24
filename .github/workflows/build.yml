@@ -28,12 +28,13 @@ jobs:
           android {
               namespace = "com.dash.sundash"
               compileSdk = 34
-              defaultConfig { applicationId = "com.dash.sundash"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "1.0" }
+              defaultConfig { applicationId = "com.dash.sundash"; minSdk = 26; targetSdk = 34; versionCode = 1; versionName = "1.0"; ndk { abiFilters.add("arm64-v8a") } }
               buildFeatures { compose = true }
               composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
               compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
               kotlinOptions { jvmTarget = "17" }
               buildTypes { debug { isDebuggable = false } }
+              packaging { jniLibs { useLegacyPackaging = true } }
           }
           dependencies {
               implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
@@ -69,7 +70,8 @@ jobs:
               *) cp "$f" app/src/main/assets/mods/ ;;
             esac
           done
-          for f in *.so; do [ -f "$f" ] && cp "$f" app/src/main/assets/runtime/native/ || true; done
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          for f in *.so; do [ -f "$f" ] && cp "$f" app/src/main/jniLibs/arm64-v8a/ || true; done
           [ -f themes.xml ] && cp themes.xml app/src/main/res/values/themes.xml || true
           [ -f logo.png ] && cp logo.png app/src/main/res/drawable-nodpi/logo.png || true
           find app -type f
@@ -111,6 +113,9 @@ jobs:
           nuget Microsoft.Extensions.Options 6.0.0
           nuget Microsoft.Extensions.Primitives 6.0.0
           nuget Mono.Cecil 0.11.6
+          nuget MonoMod.Core 1.3.6
+          nuget MonoMod.RuntimeDetour 25.3.4
+          nuget MonoMod.Utils 25.0.14
           nuget MonoMod.Backports 1.1.2
           nuget MonoMod.ILHelpers 1.1.0
           nuget Samboy063.Cpp2IL.Core 2022.1.0-development.1452
@@ -121,6 +126,36 @@ jobs:
           rm -rf comp/nupkg
           mkdir -p app/src/main/assets/runtime/managed
           cp -n comp/managed/*.dll app/src/main/assets/runtime/managed/ 2>/dev/null || true
+          # --- .NET para Android arm64 (CoreCLR), direto do NuGet ---
+          dn=11.0.1
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/runtime/dotnet
+          if curl -fsSL "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.android-arm64/$dn/microsoft.netcore.app.runtime.android-arm64.$dn.nupkg" -o comp/dotnet.nupkg; then
+            rm -rf comp/dotnet; mkdir -p comp/dotnet; unzip -q -o comp/dotnet.nupkg -d comp/dotnet
+            for so in comp/dotnet/runtimes/android-arm64/native/*.so; do
+              case "$(basename "$so")" in libmscordaccore.so|libmscordbi.so) ;; *) cp "$so" app/src/main/jniLibs/arm64-v8a/ ;; esac
+            done
+            cp comp/dotnet/runtimes/android-arm64/lib/net*/*.dll app/src/main/assets/runtime/dotnet/
+            echo "ok: .NET $dn para Android arm64"
+          else
+            echo "FALHOU: runtime .NET $dn"
+          fi
+          rm -rf comp/dotnet comp/dotnet.nupkg
+          # --- libfusion.so e DLLs do Fusion: procura dentro dos arquivos baixados dos Releases ---
+          mkdir -p comp/fusion-managed
+          for a in $(find comp/bepinexfusion comp/fusioncore -type f \( -name '*.zip' -o -name '*.apk' -o -name '*.aar' -o -name '*.jar' -o -name '*.xapk' \) 2>/dev/null); do
+            echo "== inspecionando $a"
+            p=$(unzip -Z1 "$a" 2>/dev/null | grep -E 'arm64-v8a/libfusion\.so$' | head -1)
+            [ -z "$p" ] && p=$(unzip -Z1 "$a" 2>/dev/null | grep -E '(^|/)libfusion\.so$' | head -1)
+            if [ -n "$p" ]; then unzip -p "$a" "$p" > app/src/main/jniLibs/arm64-v8a/libfusion.so && echo "ok: libfusion.so <- $a ($p)"; fi
+            unzip -Z1 "$a" 2>/dev/null | grep -iE '(^|/)(BepInEx|Il2CppInterop|0Harmony|MonoMod|Mono\.Cecil|Cpp2IL|LibCpp2IL|AsmResolver|Iced|Disarm|Gee\.External\.Capstone|StableName|SemanticVersioning|Microsoft\.Extensions|AssetRipper|Samboy)[^/]*\.dll$' | while IFS= read -r d; do
+              unzip -p "$a" "$d" > "comp/fusion-managed/$(basename "$d")"
+            done
+          done
+          # as DLLs do Fusion combinam entre si: têm prioridade sobre as outras
+          cp -f comp/fusion-managed/*.dll app/src/main/assets/runtime/managed/ 2>/dev/null || true
+          if [ -s app/src/main/jniLibs/arm64-v8a/libfusion.so ]; then echo "libfusion.so: OK"; else echo "libfusion.so: NÃO encontrado nos Releases baixados"; fi
+          echo "DLLs do Fusion encontradas: $(ls comp/fusion-managed 2>/dev/null | wc -l)"
+          ls -la app/src/main/jniLibs/arm64-v8a/ 2>/dev/null
           echo "===== O QUE FOI BAIXADO ====="
           find comp -type f -printf '%s bytes  %p\n' | sort -k3
       - name: Guardar componentes baixados
