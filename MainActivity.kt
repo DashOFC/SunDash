@@ -414,6 +414,19 @@ fun Configuracoes(st: Storage) {
         }
 
         Cartao {
+            Text("Componentes do carregador", color = Cyan, fontWeight = FontWeight.Bold)
+            val lista = remember { Componentes.LISTA.map { it to Componentes.faltando(ctx, it) } }
+            Text("${lista.count { it.second.isEmpty() }} de ${lista.size} dentro do app. Os mods só carregam com todos.", color = Soft, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(6.dp))
+            lista.forEach { (c, f) ->
+                Text(
+                    (if (f.isEmpty()) "✓ " else "✗ ") + c.nome + (if (f.isEmpty()) "" else " · falta: " + f.joinToString()),
+                    color = if (f.isEmpty()) Cyan else Orange, style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
+        Cartao {
             Text("Diagnóstico e logs", color = Cyan, fontWeight = FontWeight.Bold)
             Text("Mostra os passos do jogo, o motivo da última queda e o trecho do log do sistema.", color = Soft, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(6.dp))

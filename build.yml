@@ -61,10 +61,75 @@ jobs:
           for f in mod_*.png mod_*.jpg; do [ -f "$f" ] && cp "$f" app/src/main/res/drawable-nodpi/ || true; done
           for f in mod_*.png mod_*.jpg; do [ -f "$f" ] && cp "$f" app/src/main/res/drawable-nodpi/ || true; done
           mkdir -p app/src/main/assets/mods
-          for f in *.dll; do [ -f "$f" ] && cp "$f" app/src/main/assets/mods/ || true; done
+          mkdir -p app/src/main/assets/runtime/managed app/src/main/assets/runtime/native
+          for f in *.dll; do
+            [ -f "$f" ] || continue
+            case "$f" in
+              rt_*) cp "$f" "app/src/main/assets/runtime/managed/${f#rt_}" ;;
+              *) cp "$f" app/src/main/assets/mods/ ;;
+            esac
+          done
+          for f in *.so; do [ -f "$f" ] && cp "$f" app/src/main/assets/runtime/native/ || true; done
           [ -f themes.xml ] && cp themes.xml app/src/main/res/values/themes.xml || true
           [ -f logo.png ] && cp logo.png app/src/main/res/drawable-nodpi/logo.png || true
           find app -type f
+      - name: Baixar componentes de terceiros (inspeção; não derruba o build)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p comp/managed comp/nupkg
+          baixar() { echo "== $1"; gh release download --repo "$1" --dir "comp/$2" --clobber "${@:3}" || echo "FALHOU: $1"; }
+          baixar All-Of-Us-Mods/BepInExFusion bepinexfusion
+          baixar All-Of-Us-Mods/FusionCore fusioncore
+          baixar XtraCube/Il2CppInterop il2cppinterop --pattern 'Il2CppInterop.Common*' --pattern 'Il2CppInterop.Runtime*' --pattern 'Il2CppInterop.Generator*' --pattern 'Il2CppInterop.HarmonySupport*'
+          nuget() {
+            id="$1"; v="${2%%+*}"
+            lid=$(echo "$id" | tr 'A-Z' 'a-z'); lv=$(echo "$v" | tr 'A-Z' 'a-z')
+            f="comp/nupkg/$id.$v.nupkg"
+            curl -fsSL "https://api.nuget.org/v3-flatcontainer/$lid/$lv/$lid.$lv.nupkg" -o "$f" || { echo "FALHOU nuget: $id $v"; return 0; }
+            d=$(mktemp -d); unzip -q -o "$f" -d "$d"
+            for tfm in net10.0 net9.0 net8.0 net6.0 netstandard2.1 netstandard2.0; do
+              if ls "$d"/lib/$tfm/*.dll >/dev/null 2>&1; then cp "$d"/lib/$tfm/*.dll comp/managed/; echo "ok $id $v ($tfm)"; return 0; fi
+            done
+            echo "sem DLL em lib/: $id $v"
+          }
+          nuget AsmResolver 6.0.0-beta.5
+          nuget AsmResolver.DotNet 6.0.0-beta.5
+          nuget AsmResolver.PE 6.0.0-beta.5
+          nuget AsmResolver.PE.File 6.0.0-beta.5
+          nuget AssetRipper.CIL 1.2.2
+          nuget AssetRipper.Gee.External.Capstone 2.3.2
+          nuget AssetRipper.Primitives 3.2.0
+          nuget Disarm 2022.1.0-master.99
+          nuget HarmonyX 2.16.0
+          nuget Iced 1.21.0
+          nuget Microsoft.Extensions.DependencyInjection 6.0.0
+          nuget Microsoft.Extensions.DependencyInjection.Abstractions 6.0.0
+          nuget Microsoft.Extensions.Logging 6.0.0
+          nuget Microsoft.Extensions.Logging.Abstractions 6.0.1
+          nuget Microsoft.Extensions.Options 6.0.0
+          nuget Microsoft.Extensions.Primitives 6.0.0
+          nuget Mono.Cecil 0.11.6
+          nuget MonoMod.Backports 1.1.2
+          nuget MonoMod.ILHelpers 1.1.0
+          nuget Samboy063.Cpp2IL.Core 2022.1.0-development.1452
+          nuget Samboy063.LibCpp2IL 2022.1.0-development.1452
+          nuget Samboy063.WasmDisassembler 2022.1.0-development.1452
+          nuget SemanticVersioning 2.0.2
+          nuget StableNameDotNet 0.1.0-development.1452
+          rm -rf comp/nupkg
+          mkdir -p app/src/main/assets/runtime/managed
+          cp -n comp/managed/*.dll app/src/main/assets/runtime/managed/ 2>/dev/null || true
+          echo "===== O QUE FOI BAIXADO ====="
+          find comp -type f -printf '%s bytes  %p\n' | sort -k3
+      - name: Guardar componentes baixados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: componentes
+          path: comp
+          if-no-files-found: ignore
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
