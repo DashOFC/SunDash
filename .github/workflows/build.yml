@@ -61,7 +61,15 @@ jobs:
           for f in mod_*.png mod_*.jpg; do [ -f "$f" ] && cp "$f" app/src/main/res/drawable-nodpi/ || true; done
           for f in mod_*.png mod_*.jpg; do [ -f "$f" ] && cp "$f" app/src/main/res/drawable-nodpi/ || true; done
           mkdir -p app/src/main/assets/mods
-          for f in *.dll; do [ -f "$f" ] && cp "$f" app/src/main/assets/mods/ || true; done
+          mkdir -p app/src/main/assets/runtime/managed app/src/main/assets/runtime/native
+          for f in *.dll; do
+            [ -f "$f" ] || continue
+            case "$f" in
+              rt_*) cp "$f" "app/src/main/assets/runtime/managed/${f#rt_}" ;;
+              *) cp "$f" app/src/main/assets/mods/ ;;
+            esac
+          done
+          for f in *.so; do [ -f "$f" ] && cp "$f" app/src/main/assets/runtime/native/ || true; done
           [ -f themes.xml ] && cp themes.xml app/src/main/res/values/themes.xml || true
           [ -f logo.png ] && cp logo.png app/src/main/res/drawable-nodpi/logo.png || true
           find app -type f
@@ -111,6 +119,8 @@ jobs:
           nuget SemanticVersioning 2.0.2
           nuget StableNameDotNet 0.1.0-development.1452
           rm -rf comp/nupkg
+          mkdir -p app/src/main/assets/runtime/managed
+          cp -n comp/managed/*.dll app/src/main/assets/runtime/managed/ 2>/dev/null || true
           echo "===== O QUE FOI BAIXADO ====="
           find comp -type f -printf '%s bytes  %p\n' | sort -k3
       - name: Guardar componentes baixados
