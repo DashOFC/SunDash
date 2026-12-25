@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -60,6 +61,12 @@ class LoadingActivity : ComponentActivity() {
             }
         }
     }
+}
+
+/** Copia o log para a área de transferência (para colar no chat). */
+fun copiarLog(ctx: Context, texto: String) {
+    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("log", texto))
+    Toast.makeText(ctx, "Log copiado: é só colar no chat", Toast.LENGTH_SHORT).show()
 }
 
 private val AzulBarra = Color(0xFF2EC4FF)
@@ -128,7 +135,7 @@ fun Carregando(nome: String, dlls: List<File>) {
     DisposableEffect(dono) {
         val obs = LifecycleEventObserver { _, ev ->
             if (ev == Lifecycle.Event.ON_RESUME && aberto) {
-                Thread { val d = DashKore.diagnostico(ctx); (ctx as Activity).runOnUiThread { log = d } }.start()
+                Thread { val d = DashKore.diagnostico(ctx); (ctx as Activity).runOnUiThread { log = d; copiarLog(ctx, d) } }.start()
             }
         }
         dono.lifecycle.addObserver(obs)
@@ -211,16 +218,20 @@ fun Carregando(nome: String, dlls: List<File>) {
             }
             if (terminou) {
                 Spacer(Modifier.height(8.dp))
-                Text(resultado, color = Soft, fontSize = 13.sp)
-                if (log.isNotBlank()) Text(log, color = Soft, fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = { aberto = true; ctx.startActivity(Intent(ctx, GameActivity::class.java)) }) { Text("Abrir o jogo") }
                     TextButton(onClick = { log = DashKore.diagnostico(ctx) }) { Text("Ver log") }
-                    if (log.isNotBlank()) TextButton(onClick = {
-                        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                            .setPrimaryClip(ClipData.newPlainText("log", log))
-                    }) { Text("Copiar") }
+                    if (log.isNotBlank()) TextButton(onClick = { copiarLog(ctx, log) }) { Text("Copiar") }
                     TextButton(onClick = { (ctx as Activity).finish() }) { Text("Voltar") }
+                }
+                if (log.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(max = 150.dp).clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF0B1328)).padding(10.dp).verticalScroll(rememberScrollState())
+                    ) { Text(log, color = Soft, fontSize = 11.sp) }
+                } else {
+                    Text(resultado, color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))

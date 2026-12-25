@@ -148,7 +148,8 @@ object DashKore {
 
     /** Resumo para achar por que o jogo fechou: passos + motivo da saída + trecho do logcat. */
     fun diagnostico(ctx: Context): String =
-        (ultimoLog(ctx) + "\n" + saidaDoJogo(ctx) + "\n" + logcat()).trim().takeLast(4000)
+        // O motivo da queda vem primeiro; os passos do jogo vêm depois.
+        (saidaDoJogo(ctx) + "\n" + logcat() + "\n--- passos do jogo ---\n" + ultimoLog(ctx)).trim().take(5000)
 
     /** Extrai libs arm64 e o global-metadata.dat de todos os APKs do jogo (base + splits). */
     private fun extrair(ctx: Context, jogo: Jogo, progresso: (String) -> Unit) {
