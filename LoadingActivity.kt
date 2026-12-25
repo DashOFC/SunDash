@@ -63,6 +63,11 @@ class LoadingActivity : ComponentActivity() {
     }
 }
 
+/** Abre a Activity do jogo pelo nome (sem carregar a classe no processo principal). */
+fun abrirJogo(ctx: Context) {
+    ctx.startActivity(Intent().setClassName(ctx, "com.dash.sundash.CascaJogo"))
+}
+
 /** Copia o log para a área de transferência (para colar no chat). */
 fun copiarLog(ctx: Context, texto: String) {
     (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("log", texto))
@@ -171,7 +176,7 @@ fun Carregando(nome: String, dlls: List<File>) {
         delay(1100)
         etapa = 3
         delay(800)
-        if (r.first) { aberto = true; ctx.startActivity(Intent(ctx, GameActivity::class.java)) }
+        if (r.first) { aberto = true; abrirJogo(ctx) }
         etapa = 4
     }
 
@@ -219,7 +224,7 @@ fun Carregando(nome: String, dlls: List<File>) {
             if (terminou) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { aberto = true; ctx.startActivity(Intent(ctx, GameActivity::class.java)) }) { Text("Abrir o jogo") }
+                    Button(onClick = { aberto = true; abrirJogo(ctx) }) { Text("Abrir o jogo") }
                     TextButton(onClick = { log = DashKore.diagnostico(ctx) }) { Text("Ver log") }
                     if (log.isNotBlank()) TextButton(onClick = { copiarLog(ctx, log) }) { Text("Copiar") }
                     TextButton(onClick = { (ctx as Activity).finish() }) { Text("Voltar") }
