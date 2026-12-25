@@ -145,6 +145,13 @@ object Componentes {
         return "Não achei libunity.so (arm64-v8a) nos arquivos do Among Us instalado."
     }
 
+    /** Extrai a libunity.so do Among Us instalado se ainda não estiver pronta. Devolve "" se já estava ok. */
+    fun garantirLibunity(ctx: Context): String {
+        val f = arquivoLibunity(ctx)
+        if (f.exists() && f.length() > 0 && arquivoContem(f, UNITY_VERSAO)) return ""
+        return extrairDoJogoInstalado(ctx)
+    }
+
     fun extrairDeArquivo(ctx: Context, uri: Uri): String {
         val tmp = File(ctx.cacheDir, "escolhido.apk")
         try {

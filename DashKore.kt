@@ -132,6 +132,20 @@ object DashKore {
         } catch (ex: Exception) { return "" }
     }
 
+    /** Última linha de log do BepInEx (se existir) ou do jogo, para a tela de carregamento. */
+    fun ultimaAtividade(ctx: Context): String {
+        val arquivos = listOf(File(ctx.filesDir, "BepInEx/LogOutput.log"), File(ctx.filesDir, "dashkore.log"))
+        for (f in arquivos) {
+            try {
+                if (f.exists() && f.length() > 0) {
+                    val linha = f.readLines().lastOrNull { it.isNotBlank() }
+                    if (linha != null) return linha.trim()
+                }
+            } catch (e: Exception) { }
+        }
+        return ""
+    }
+
     /** Resumo para achar por que o jogo fechou: passos + motivo da saída + trecho do logcat. */
     fun diagnostico(ctx: Context): String =
         (ultimoLog(ctx) + "\n" + saidaDoJogo(ctx) + "\n" + logcat()).trim().takeLast(4000)

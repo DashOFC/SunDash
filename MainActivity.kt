@@ -225,6 +225,11 @@ fun PerfilTela(st: Storage, id: String, onVoltar: () -> Unit) {
             Button(onClick = { if (st.loggedIn()) iniciar() else semConta = true }, shape = RoundedCornerShape(14.dp)) { Text("Jogar") }
             OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, shape = RoundedCornerShape(14.dp)) { Text("Adicionar DLL", color = Cyan) }
         }
+        val ativosLoja = CATALOG.filter { it.id in st.ativos() }.map { it.name }
+        Cartao {
+            Text("Mods da loja ativados:", color = Cyan, fontWeight = FontWeight.Bold)
+            Text(if (ativosLoja.isEmpty()) "nenhum" else ativosLoja.joinToString(", "), color = Color.White)
+        }
         LazyColumn(Modifier.padding(top = 10.dp).weight(1f)) {
             items(p.mods.toList()) { m ->
                 Cartao {
@@ -415,17 +420,12 @@ fun Configuracoes(st: Storage) {
 
         Cartao {
             Text("Componentes do carregador", color = Cyan, fontWeight = FontWeight.Bold)
-            var compTick by remember { mutableStateOf(0) }
-            var aviso by remember { mutableStateOf("") }
             var lista by remember { mutableStateOf<List<Pair<Componente, List<String>>>>(emptyList()) }
-            LaunchedEffect(compTick) {
-                lista = withContext(Dispatchers.IO) { Componentes.LISTA.map { it to Componentes.problemas(ctx, it) } }
-            }
-            val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                if (uri != null) escopo.launch {
-                    aviso = "Lendo o arquivo…"
-                    aviso = withContext(Dispatchers.IO) { Componentes.extrairDeArquivo(ctx, uri) }
-                    compTick++
+            LaunchedEffect(Unit) {
+                // A libunity.so sai sozinha do Among Us instalado; não precisa de botão.
+                lista = withContext(Dispatchers.IO) {
+                    Componentes.garantirLibunity(ctx)
+                    Componentes.LISTA.map { it to Componentes.problemas(ctx, it) }
                 }
             }
             Text("${lista.count { it.second.isEmpty() }} de ${Componentes.LISTA.size} prontos. Os mods só carregam com todos.", color = Soft, style = MaterialTheme.typography.bodySmall)
@@ -436,19 +436,6 @@ fun Configuracoes(st: Storage) {
                     color = if (f.isEmpty()) Cyan else Orange, style = MaterialTheme.typography.bodySmall
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text("libunity.so: extraída do Among Us que você já tem instalado (ou de um APK/XAPK que você escolher).", color = Soft, style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(shape = RoundedCornerShape(14.dp), onClick = {
-                    escopo.launch {
-                        aviso = "Extraindo…"
-                        aviso = withContext(Dispatchers.IO) { Componentes.extrairDoJogoInstalado(ctx) }
-                        compTick++
-                    }
-                }) { Text("Extrair do jogo") }
-                OutlinedButton(shape = RoundedCornerShape(14.dp), onClick = { escolher.launch(arrayOf("*/*")) }) { Text("Escolher APK", color = Cyan) }
-            }
-            if (aviso.isNotBlank()) Text(aviso, color = Orange, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
         }
 
         Cartao {
